@@ -242,7 +242,8 @@
   const pickPool = [1, 2, 3, 4, 7, 10, 11, 12, 16, 17, 19, 20, 28, 29, 33, 35, 36, 38, 5, 8];
   students.slice(3).forEach((s) => {
     const picks = pickPool.filter(() => Math.random() > 0.62).slice(0, 6);
-    seedEnroll(s.id, picks.map(cid => [cid, Math.random() > 0.25 ? 60 + Math.floor(Math.random() * 38) : (Math.random() > 0.5 ? null : 40 + Math.floor(Math.random() * 19))]));
+    // 挂科率约 6%、在修无成绩约 8%，预警主要由 2、3 号学生构成，符合真实教务场景
+    seedEnroll(s.id, picks.map(cid => [cid, Math.random() > 0.14 ? 62 + Math.floor(Math.random() * 37) : (Math.random() > 0.55 ? null : 42 + Math.floor(Math.random() * 16))]));
   });
 
   /* ---------------- join 辅助 ---------------- */
