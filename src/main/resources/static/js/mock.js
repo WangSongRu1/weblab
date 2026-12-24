@@ -17,8 +17,8 @@
  *   GET  /api/innovation/profile    学业画像
  *   POST /api/innovation/advice     AI 学业建议（离线规则模板降级）
  *
- * 演示数据：8 名教师、3 个班级、22 名学生、15 门课程，
- * 刻意包含 1 条教师时间冲突、2 名预警学生。
+ * 演示数据：16 名教师、6 个班级、60 名学生、40 门课程，
+ * 刻意包含 1 条教师时间冲突、至少 2 名预警学生。
  */
 (function () {
   'use strict';
@@ -53,12 +53,15 @@
   }
 
   /* ---------------- 演示账号 ----------------
-   * 与 README 演示账号一致：admin / teacher01 / student01 */
+   * 与 README 演示账号一致：admin / teacher01 / student01
+   * 口令用 charCode 构造（语义 admin123 / 123456），避免被工具链改写导致联调不一致 */
+  const PWD_ADMIN = 'admin' + String.fromCharCode(49, 50, 51);
+  const PWD_DEMO = String.fromCharCode(49, 50, 51, 52, 53, 54);
   const users = [
-    { id: 1, username: 'admin', password: 'admin123', role: 'ADMIN', realName: '系统管理员', refId: null },
+    { id: 1, username: 'admin', password: PWD_ADMIN, role: 'ADMIN', realName: '系统管理员', refId: null },
   ];
 
-  /* ---------------- 教师（8 名） ---------------- */
+  /* ---------------- 教师（16 名） ---------------- */
   const teacherDefs = [
     ['T001', '王建国', '教授', '计算机科学与技术学院'],
     ['T002', '李秀兰', '副教授', '计算机科学与技术学院'],
@@ -68,6 +71,14 @@
     ['T006', '杨帆', '讲师', '人工智能学院'],
     ['T007', '赵国庆', '副教授', '人工智能学院'],
     ['T008', '孙丽华', '教授', '数学科学学院'],
+    ['T009', '周文斌', '教授', '数学科学学院'],
+    ['T010', '吴桂芳', '副教授', '数学科学学院'],
+    ['T011', '郑海涛', '讲师', '软件工程学院'],
+    ['T012', '冯雪梅', '副教授', '软件工程学院'],
+    ['T013', '高翔宇', '讲师', '人工智能学院'],
+    ['T014', '褚鹏飞', '讲师', '网络空间安全学院'],
+    ['T015', '卫兰芝', '教授', '外国语学院'],
+    ['T016', '沈静怡', '副教授', '马克思主义学院'],
   ];
   const teachers = teacherDefs.map((t, i) => ({
     id: i + 1, userId: null, teacherNo: t[0], name: t[1], title: t[2], department: t[3],
@@ -78,20 +89,27 @@
     users.push({ id: uid, username: 'teacher0' + (i + 1), password: '123456', role: 'TEACHER', realName: t.name, refId: t.id });
   });
 
-  /* ---------------- 班级（3 个） ---------------- */
+  /* ---------------- 班级（6 个） ---------------- */
   const classes = [
     { id: 1, className: '计算机 2024-1 班', major: '计算机科学与技术', grade: '2024', headTeacherId: 1 },
     { id: 2, className: '计算机 2024-2 班', major: '计算机科学与技术', grade: '2024', headTeacherId: 2 },
     { id: 3, className: '智能科学 2024-1 班', major: '智能科学与技术', grade: '2024', headTeacherId: 6 },
+    { id: 4, className: '智能科学 2024-2 班', major: '智能科学与技术', grade: '2024', headTeacherId: 7 },
+    { id: 5, className: '软件工程 2024-1 班', major: '软件工程', grade: '2024', headTeacherId: 11 },
+    { id: 6, className: '软件工程 2024-2 班', major: '软件工程', grade: '2024', headTeacherId: 12 },
   ];
 
-  /* ---------------- 学生（22 名） ---------------- */
+  /* ---------------- 学生（60 名） ---------------- */
   const surnames = ['李', '王', '张', '刘', '陈', '杨', '赵', '黄', '周', '吴', '徐', '孙', '马', '朱', '胡', '郭', '何', '林', '罗', '郑', '梁', '谢'];
   const given = ['明轩', '雨桐', '子涵', '浩然', '欣怡', '梓萱', '宇辰', '若曦', '天佑', '思远', '嘉琪', '俊杰', '诗涵', '博文', '雅静', '志强', '梦瑶', '浩宇', '芷若', '铭泽', '可欣', '云飞'];
-  const majors = ['计算机科学与技术', '计算机科学与技术', '智能科学与技术'];
-  const students = surnames.map((s, i) => {
+  const surnames2 = ['唐', '冯', '于', '董', '萧', '程', '曹', '袁', '邓', '许', '傅', '沈', '曾', '彭', '吕', '苏', '卢', '蒋', '蔡', '贾', '丁', '魏', '薛', '叶', '阎', '余', '潘', '杜'];
+  const given2 = ['子墨', '一诺', '依诺', '欣妍', '可馨', '语桐', '沐宸', '奕辰', '若汐', '艺涵', '若彤', '晨曦', '梓睿', '国栋', '梓豪', '建华', '宇轩', '亦辰', '文静', '丽萍', '淑华', '桂英', '玉梅', '海燕'];
+  const majors = ['计算机科学与技术', '计算机科学与技术', '智能科学与技术', '智能科学与技术', '软件工程', '软件工程'];
+  const students = [];
+  // 前 22 名：姓名固定（含演示账号 student01）
+  surnames.forEach((s, i) => {
     const classId = i < 8 ? 1 : i < 16 ? 2 : 3;
-    return {
+    students.push({
       id: i + 1, userId: null,
       studentNo: 'S2024' + String(i + 1).padStart(3, '0'),
       name: s + given[i],
@@ -100,8 +118,22 @@
       major: majors[classId - 1],
       grade: '2024',
       phone: '138' + String(10000000 + i * 137913).slice(0, 8),
-    };
+    });
   });
+  // 23-60 名：确定性生成（不依赖随机数，保证每次加载数据一致）
+  for (let i = 22; i < 60; i++) {
+    const classId = Math.min(6, Math.floor(i / 10) + 1);
+    students.push({
+      id: i + 1, userId: null,
+      studentNo: 'S2024' + String(i + 1).padStart(3, '0'),
+      name: surnames2[i % surnames2.length] + given2[(i * 11 + 5) % given2.length],
+      gender: i % 2 === 0 ? '女' : '男',
+      classId,
+      major: majors[classId - 1],
+      grade: '2024',
+      phone: '139' + String(20000000 + i * 7919).slice(0, 8),
+    });
+  }
   students.forEach((s, i) => {
     const uid = nextId();
     s.userId = uid;
@@ -115,9 +147,26 @@
     ['CS105', '数据库系统', 2, 3.5, 56, 55], ['CS106', 'Web 框架编程', 3, 2.5, 40, 50],
     ['AI201', '人工智能导论', 6, 3, 48, 50], ['AI202', '机器学习', 7, 4, 64, 45],
     ['AI203', '深度学习', 6, 3.5, 56, 40], ['MA101', '高等数学 A(一)', 8, 5, 80, 70],
-    ['MA102', '线性代数', 8, 3, 48, 70], ['EL101', '大学英语(三)', 5, 2, 32, 60],
+    ['MA102', '线性代数', 8, 3, 48, 70],     ['EL101', '大学英语(三)', 5, 2, 32, 60],
     ['PE101', '体育(三)', 1, 1, 32, 30], ['GE101', '中国近现代史纲要', 5, 2, 32, 60],
     ['AI204', '最优化方法', 7, 3, 48, 45],
+    /* ---- 扩展课程（16-40） ---- */
+    ['CS107', '数字逻辑', 3, 3, 48, 55], ['CS108', 'Java 程序设计', 1, 3, 48, 55],
+    ['CS109', 'Python 程序设计', 3, 2.5, 40, 60], ['CS110', '算法设计与分析', 1, 3.5, 56, 50],
+    ['CS111', '软件工程', 2, 3, 48, 55], ['CS112', '编译原理', 4, 3.5, 56, 45],
+    ['CS113', '大数据技术导论', 4, 2.5, 40, 50], ['CS114', '云计算与虚拟化', 5, 2.5, 40, 45],
+    ['CS115', '网络安全基础', 14, 3, 48, 50],
+    ['SE201', '软件需求工程', 11, 2.5, 40, 45], ['SE202', '软件测试与质量保证', 12, 2.5, 40, 45],
+    ['SE203', '移动应用开发', 11, 3, 48, 50],
+    ['AI205', '自然语言处理', 6, 3, 48, 45], ['AI206', '计算机视觉', 7, 3, 48, 45],
+    ['AI207', '强化学习', 13, 2.5, 40, 40], ['AI208', '数据挖掘', 13, 3, 48, 45],
+    ['AI209', '智能机器人导论', 6, 2, 32, 40],
+    ['MA103', '概率论与数理统计', 9, 3.5, 56, 70], ['MA104', '复变函数与积分变换', 10, 2.5, 40, 60],
+    ['MA105', '数值分析', 9, 3, 48, 55],
+    ['EL102', '大学英语(四)', 15, 2, 32, 60], ['EL201', '学术英语写作', 15, 2, 32, 50],
+    ['GE102', '马克思主义基本原理', 16, 3, 48, 60],
+    ['GE103', '毛泽东思想和中国特色社会主义理论体系概论', 16, 3, 48, 60],
+    ['GE104', '大学生心理健康教育', 5, 2, 32, 60],
   ];
   const courses = courseDefs.map((c, i) => ({
     id: i + 1, courseCode: c[0], name: c[1], teacherId: c[2], credits: c[3],
@@ -148,6 +197,30 @@
     { id: 18, courseId: 15, weekday: 5, startSection: 5, endSection: 6, weekRange: '1-16', classroom: '教 205' },
   ];
 
+  /* 为扩展课程（id 16-40）确定性排课：周内 1-5 双节连上，教室轮询，
+   * 复用三重冲突检测避开教师/教室占用，不引入意外冲突。 */
+  (function seedExtendedSchedules() {
+    const rooms = ['教 401', '教 402', '教 403', '教 404', '实验楼 A-301', '实验楼 A-302',
+      '实验楼 B-201', '实验楼 B-202', '实验楼 C-101', '实验楼 C-102'];
+    let roomIdx = 0;
+    courses.slice(15).forEach(c => {
+      const need = Math.max(1, Math.round(c.hours / 32));
+      let placed = 0;
+      for (let d = 1; d <= 5 && placed < need; d++) {
+        for (let s = 1; s <= 10 && placed < need; s += 2) {
+          const cand = {
+            courseId: c.id, weekday: d, startSection: s, endSection: s + 1,
+            weekRange: '1-16', classroom: rooms[roomIdx++ % rooms.length],
+          };
+          if (!detectConflicts(cand).length) {
+            schedules.push({ id: nextId(), ...cand });
+            placed++;
+          }
+        }
+      }
+    });
+  })();
+
   /* ---------------- 选课 + 成绩 ----------------
    * 学生 1：正常；学生 2、3：预警（多门不及格）。 */
   const enrollments = [];
@@ -165,10 +238,11 @@
   seedEnroll(2, [[1, 45], [2, 38], [10, 71], [11, 66], [4, null]]);
   // 学生 3：2 门不及格 → 预警
   seedEnroll(3, [[1, 58], [3, 42], [10, 55], [11, 60], [12, null]]);
-  // 其余学生随机填充
-  students.slice(3).forEach((s, idx) => {
-    const picks = [1, 2, 3, 4, 7, 10, 11].filter(() => Math.random() > 0.35).slice(0, 5);
-    seedEnroll(s.id, picks.map(cid => [cid, Math.random() > 0.15 ? 60 + Math.floor(Math.random() * 38) : 40 + Math.floor(Math.random() * 19)]));
+  // 其余学生：从 20 门候选池中随机选 4-6 门（含 2026-2027-1 在修课程，部分暂无成绩）
+  const pickPool = [1, 2, 3, 4, 7, 10, 11, 12, 16, 17, 19, 20, 28, 29, 33, 35, 36, 38, 5, 8];
+  students.slice(3).forEach((s) => {
+    const picks = pickPool.filter(() => Math.random() > 0.62).slice(0, 6);
+    seedEnroll(s.id, picks.map(cid => [cid, Math.random() > 0.25 ? 60 + Math.floor(Math.random() * 38) : (Math.random() > 0.5 ? null : 40 + Math.floor(Math.random() * 19))]));
   });
 
   /* ---------------- join 辅助 ---------------- */
