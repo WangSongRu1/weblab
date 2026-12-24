@@ -1,5 +1,8 @@
 /**
- * innovation.js — 智能推荐 / 学业画像 / AI 学业助手 [I 维护，F 统一样式]
+ * innovation.js — 智能推荐 / 学业画像 / AI 学业助手
+ *
+ * 文件所有权归 I 岗（《文件结构说明》：innovation.js [I]）；
+ * 当前实现为 F 按接口契约提供的可运行基线，I 岗可改写或整体替换，F 负责统一样式与集成。
  *
  * 接口：
  *   GET  /api/innovation/recommend?studentId=   推荐课程 + 匹配分 + 可解释理由
