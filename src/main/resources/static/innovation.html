@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能助手 · EduAdmin</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/echarts.min.js"></script>
+</head>
+<body style="background:transparent">
+  <!-- 智能创新页：I 主导，F 集成样式与入口。
+       推荐 /api/innovation/recommend · 画像 /api/innovation/profile · AI 建议 /api/innovation/advice -->
+  <div id="innovationApp" style="padding:2px">
+    <div class="page" style="padding:0 2px">
+      <div class="profile-grid" style="margin-bottom:14px">
+        <div class="card card-pad">
+          <div class="card-title">学业画像</div>
+          <div class="credit-ring">
+            <svg class="ring" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+              <circle class="ring-fg" id="creditRingFg" cx="60" cy="60" r="52"
+                transform="rotate(-90 60 60)" stroke-dasharray="326.7" stroke-dashoffset="326.7"></circle>
+              <text class="ring-text" id="creditRingText" x="60" y="58" text-anchor="middle">-</text>
+              <text class="ring-sub" x="60" y="76" text-anchor="middle">已获学分 / 160</text>
+            </svg>
+            <div>
+              <div style="font-size:13px;color:var(--text-2);line-height:2.1">
+                当前 GPA：<b id="pfGpa" style="font-size:17px;color:var(--brand-600)">-</b><br>
+                近四学期 GPA 趋势与知识结构雷达见右图<br>
+                <span style="font-size:12px;color:var(--text-3)">数据来源：选课与成绩记录实时计算</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="card-title">知识结构雷达 & GPA 趋势</div>
+          <div id="profileCharts" style="height:230px"></div>
+        </div>
+      </div>
+
+      <div class="profile-grid">
+        <div class="card card-pad">
+          <div class="card-title">智能选课推荐（Top 6）</div>
+          <div id="recList"><div class="loading-box"><span class="skeleton" style="width:70%;height:16px"></span></div></div>
+        </div>
+        <div class="card card-pad">
+          <div class="card-title">AI 学业助手</div>
+          <div class="chat-box">
+            <div class="chat-qs" id="chatQs"></div>
+            <div class="chat-log" id="chatLog"></div>
+            <div class="chat-input">
+              <input class="form-control" id="chatInput" placeholder="输入你的问题，如：我下学期该选哪些课？">
+              <button class="btn btn-primary" id="chatSend">发送</button>
+            </div>
+          </div>
+          <div class="degrade-tip" id="degradeTip"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/innovation.js"></script>
+</body>
+</html>
