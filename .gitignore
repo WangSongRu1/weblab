@@ -1,5 +1,6 @@
 # Maven 构建产物
 /target/
+.m2/
 *.class
 *.jar
 *.war

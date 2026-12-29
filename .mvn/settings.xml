@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 本仓库专用：绕开本机损坏的 Maven 全局 settings.xml，不提交任何密码。 -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <!-- 项目内缓存，避免当前受限 Windows 环境无法写用户目录的 .m2。已加入 .gitignore。 -->
+  <localRepository>${maven.multiModuleProjectDirectory}/.m2/repository</localRepository>
+  <interactiveMode>false</interactiveMode>
+</settings>
