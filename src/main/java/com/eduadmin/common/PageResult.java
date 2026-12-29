@@ -1,22 +1,27 @@
 package com.eduadmin.common;
 
-import lombok.AllArgsConstructor;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.List;
 
+/**
+ * 分页返回体：{list, total, page, size}（与前端 mock.js 的 paged() 结构一致）
+ */
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class PageResult<T> {
 
     private List<T> list;
     private long total;
-    private int page;
-    private int size;
+    private long page;
+    private long size;
 
-    public static <T> PageResult<T> of(List<T> list, long total, int page, int size) {
-        return new PageResult<>(list, total, page, size);
+    public static <T> PageResult<T> of(IPage<T> page) {
+        PageResult<T> result = new PageResult<>();
+        result.setList(page.getRecords());
+        result.setTotal(page.getTotal());
+        result.setPage(page.getCurrent());
+        result.setSize(page.getSize());
+        return result;
     }
 }

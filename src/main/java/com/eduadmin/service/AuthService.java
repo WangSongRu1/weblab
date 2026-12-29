@@ -1,73 +1,24 @@
 package com.eduadmin.service;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.eduadmin.common.ApiException;
-import com.eduadmin.common.CurrentUser;
-import com.eduadmin.common.JwtUtil;
-import com.eduadmin.dto.LoginRequest;
-import com.eduadmin.dto.LoginResponse;
-import com.eduadmin.dto.MeResponse;
-import com.eduadmin.entity.Student;
-import com.eduadmin.entity.Teacher;
-import com.eduadmin.entity.User;
-import com.eduadmin.mapper.StudentMapper;
-import com.eduadmin.mapper.TeacherMapper;
-import com.eduadmin.mapper.UserMapper;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
+import jakarta.validation.constraints.NotBlank;
 
-@Service
-@RequiredArgsConstructor
-public class AuthService {
+public interface AuthService {
 
-    private final UserMapper userMapper;
-    private final StudentMapper studentMapper;
-    private final TeacherMapper teacherMapper;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
-
-    public LoginResponse login(LoginRequest request) {
-        String username = request.getUsername() == null ? "" : request.getUsername().trim();
-        User user = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
-        if (user == null || user.getPasswordHash() == null
-                || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new ApiException(400, "用户名或密码错误");
-        }
-        if ("DISABLED".equalsIgnoreCase(user.getStatus())) {
-            throw new ApiException(403, "账号已被禁用");
-        }
-        CurrentUser current = toCurrentUser(user);
-        return new LoginResponse(
-                jwtUtil.generateToken(current.userId(), current.username(), current.role(), current.refId()),
-                current.role(), current.realName(),
-                current.userId(), current.refId());
+    /** 登录请求体 */
+    record LoginRequest(
+            @NotBlank(message = "用户名不能为空") String username,
+            @NotBlank(message = "密码不能为空") String password) {
     }
 
-    public MeResponse me(CurrentUser current) {
-        User user = userMapper.selectById(current.userId());
-        if (user == null) {
-            throw new ApiException(401, "用户不存在或登录已过期");
-        }
-        if ("DISABLED".equalsIgnoreCase(user.getStatus())) {
-            throw new ApiException(403, "账号已被禁用");
-        }
-        CurrentUser latest = toCurrentUser(user);
-        return new MeResponse(latest.userId(), latest.username(), latest.role(),
-                latest.realName(), latest.refId());
+    /** 登录响应：与前端 auth.js 期望字段一致 */
+    record LoginResponse(String token, String role, String realName, Long userId, Long refId) {
     }
 
-    private CurrentUser toCurrentUser(User user) {
-        Long refId = null;
-        if ("STUDENT".equals(user.getRole())) {
-            Student student = studentMapper.selectOne(
-                    Wrappers.<Student>lambdaQuery().eq(Student::getUserId, user.getId()));
-            refId = student == null ? null : student.getId();
-        } else if ("TEACHER".equals(user.getRole())) {
-            Teacher teacher = teacherMapper.selectOne(
-                    Wrappers.<Teacher>lambdaQuery().eq(Teacher::getUserId, user.getId()));
-            refId = teacher == null ? null : teacher.getId();
-        }
-        return new CurrentUser(user.getId(), refId, user.getUsername(), user.getRole(), user.getRealName());
+    /** 当前登录用户信息 */
+    record CurrentUser(Long id, String username, String role, String realName, Long refId) {
     }
+
+    LoginResponse login(LoginRequest request);
+
+    CurrentUser me(Long userId);
 }

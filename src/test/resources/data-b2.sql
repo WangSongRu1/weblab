@@ -31,13 +31,13 @@ INSERT INTO course (id, course_code, name, teacher_id, credits, hours, capacity,
  (7, 'CS105', '新课程设计', 2, 2.0, 32, 30, '2026-2027-1', 'OPEN');
 
 -- 故意保留教师冲突：体育(一) 与 数据结构 都是王建国老师、周一 1-2 节。
-INSERT INTO schedule (id, course_id, weekday, start_section, end_section, week_range, classroom, class_id) VALUES
- (1, 1, 1, 1, 2, '1-16', '教 301', NULL),
- (2, 1, 3, 3, 4, '1-16', '教 301', NULL),
- (3, 2, 2, 1, 2, '1-16', '教 302', NULL),
- (4, 3, 1, 1, 2, '1-16', '体育馆', NULL),
- (5, 4, 4, 5, 6, '1-16', '教 304', NULL),
- (6, 5, 5, 3, 4, '1-16', '教 203', NULL);
+INSERT INTO schedule (id, course_id, weekday, start_section, end_section, week_range, classroom) VALUES
+ (1, 1, 1, 1, 2, '1-16', '教 301'),
+ (2, 1, 3, 3, 4, '1-16', '教 301'),
+ (3, 2, 2, 1, 2, '1-16', '教 302'),
+ (4, 3, 1, 1, 2, '1-16', '体育馆'),
+ (5, 4, 4, 5, 6, '1-16', '教 304'),
+ (6, 5, 5, 3, 4, '1-16', '教 203');
 
 INSERT INTO enrollment (id, student_id, course_id, semester, score, enroll_time, status) VALUES
  (1, 1, 1, '2026-2027-1', 88, '2026-09-05 10:00:00', 'NORMAL'),

@@ -2,6 +2,7 @@ package com.eduadmin.controller;
 
 import com.eduadmin.common.Result;
 import com.eduadmin.common.UserContext;
+import com.eduadmin.config.RequireRole;
 import com.eduadmin.dto.AutoScheduleResult;
 import com.eduadmin.dto.ScheduleRequest;
 import com.eduadmin.dto.ScheduleView;
@@ -35,17 +36,20 @@ public class ScheduleController {
     }
 
     @PostMapping
+    @RequireRole("ADMIN")
     public Result<ScheduleView> create(@Valid @RequestBody ScheduleRequest request) {
         return Result.ok("排课成功", scheduleService.create(request, UserContext.require()));
     }
 
     @DeleteMapping("/{id}")
+    @RequireRole("ADMIN")
     public Result<Void> delete(@PathVariable Long id) {
         scheduleService.delete(id, UserContext.require());
         return Result.ok("已删除", null);
     }
 
     @PostMapping("/auto")
+    @RequireRole("ADMIN")
     public Result<AutoScheduleResult> auto() {
         AutoScheduleResult result = scheduleService.auto(UserContext.require());
         String message = result.getAssigned().isEmpty() && result.getFailed().isEmpty()

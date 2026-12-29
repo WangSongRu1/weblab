@@ -16,7 +16,6 @@ import com.eduadmin.entity.Student;
 import com.eduadmin.mapper.CourseMapper;
 import com.eduadmin.mapper.EnrollmentMapper;
 import com.eduadmin.mapper.ScheduleMapper;
-import com.eduadmin.mapper.StudentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
@@ -39,7 +38,6 @@ import java.util.Objects;
 public class EnrollmentService {
 
     private final EnrollmentMapper enrollmentMapper;
-    private final StudentMapper studentMapper;
     private final CourseMapper courseMapper;
     private final ScheduleMapper scheduleMapper;
 
@@ -87,12 +85,12 @@ public class EnrollmentService {
         }
         long total = enrollmentMapper.countViews(scopedStudentId, scopedCourseId, kw);
         if (total == 0) {
-            return PageResult.of(List.of(), 0, safePage, safeSize);
+            return pageResult(List.of(), 0, safePage, safeSize);
         }
         int offset = (safePage - 1) * safeSize;
         List<EnrollmentView> list = enrollmentMapper.selectViews(
                 scopedStudentId, scopedCourseId, kw, offset, safeSize);
-        return PageResult.of(list, total, safePage, safeSize);
+        return pageResult(list, total, safePage, safeSize);
     }
 
     /**
@@ -106,11 +104,11 @@ public class EnrollmentService {
         Long studentId = resolveStudentId(request.getStudentId(), user);
 
         // 固定加锁顺序：student -> course。
-        Student student = studentMapper.selectByIdForUpdate(studentId);
+        Student student = enrollmentMapper.selectStudentForUpdate(studentId);
         if (student == null) {
             throw new ApiException(404, "学生不存在");
         }
-        Course course = courseMapper.selectByIdForUpdate(request.getCourseId());
+        Course course = enrollmentMapper.selectCourseForUpdate(request.getCourseId());
         if (course == null) {
             throw new ApiException(404, "课程不存在");
         }
@@ -251,6 +249,16 @@ public class EnrollmentService {
             }
         }
         return total;
+    }
+
+    private PageResult<EnrollmentView> pageResult(List<EnrollmentView> list,
+                                                   long total, long page, long size) {
+        PageResult<EnrollmentView> result = new PageResult<>();
+        result.setList(list);
+        result.setTotal(total);
+        result.setPage(page);
+        result.setSize(size);
+        return result;
     }
 
     private void assertNoTimeConflict(Long studentId, Course targetCourse) {

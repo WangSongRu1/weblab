@@ -32,9 +32,4 @@ public class ScheduleRequest {
 
     @NotBlank(message = "教室不能为空")
     private String classroom;
-
-    /**
-     * 可选：不传时按该课程选课学生的班级推导班级冲突。
-     */
-    private Long classId;
 }

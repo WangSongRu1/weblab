@@ -15,8 +15,8 @@ import com.eduadmin.entity.Schedule;
 import com.eduadmin.entity.Teacher;
 import com.eduadmin.mapper.ClassInfoMapper;
 import com.eduadmin.mapper.CourseMapper;
+import com.eduadmin.mapper.EnrollmentMapper;
 import com.eduadmin.mapper.ScheduleMapper;
-import com.eduadmin.mapper.StudentMapper;
 import com.eduadmin.mapper.TeacherMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -45,7 +45,7 @@ public class ScheduleService {
     private final ScheduleMapper scheduleMapper;
     private final CourseMapper courseMapper;
     private final TeacherMapper teacherMapper;
-    private final StudentMapper studentMapper;
+    private final EnrollmentMapper enrollmentMapper;
     private final ClassInfoMapper classInfoMapper;
     private final ScheduleProperties scheduleProperties;
 
@@ -111,16 +111,8 @@ public class ScheduleService {
 
         Map<Long, String> classNames = loadClassNames();
         Map<Long, Map<Long, String>> classCache = new HashMap<>();
-        Map<Long, String> classes;
-        if (request.getClassId() != null) {
-            ClassInfo classInfo = classInfoMapper.selectById(request.getClassId());
-            if (classInfo == null) {
-                throw new ApiException(404, "班级不存在");
-            }
-            classes = Map.of(classInfo.getId(), classInfo.getClassName());
-        } else {
-            classes = deriveClasses(course.getId(), classNames, classCache);
-        }
+        // B1 的 schedule 表没有 class_id，班级冲突由该课程选课学生所在班级推导。
+        Map<Long, String> classes = deriveClasses(course.getId(), classNames, classCache);
 
         ConflictDetector.Slot candidate = new ConflictDetector.Slot(
                 null, course.getId(), course.getName(), course.getTeacherId(),
@@ -140,7 +132,6 @@ public class ScheduleService {
         entity.setEndSection(request.getEndSection());
         entity.setWeekRange(weekRange);
         entity.setClassroom(classroom);
-        entity.setClassId(request.getClassId());
         scheduleMapper.insert(entity);
         return scheduleMapper.selectViewById(entity.getId());
     }
@@ -275,13 +266,7 @@ public class ScheduleService {
                                                      Map<Long, Map<Long, String>> classCache) {
         List<ConflictDetector.Slot> slots = new ArrayList<>();
         for (ScheduleView view : scheduleMapper.selectAllViews()) {
-            Map<Long, String> classes;
-            if (view.getClassId() != null) {
-                classes = Map.of(view.getClassId(),
-                        classNames.getOrDefault(view.getClassId(), "班级#" + view.getClassId()));
-            } else {
-                classes = deriveClasses(view.getCourseId(), classNames, classCache);
-            }
+            Map<Long, String> classes = deriveClasses(view.getCourseId(), classNames, classCache);
             slots.add(new ConflictDetector.Slot(
                     view.getId(), view.getCourseId(), view.getCourseName(), view.getTeacherId(),
                     view.getTeacherName(), classes, view.getWeekday(), view.getStartSection(),
@@ -294,7 +279,7 @@ public class ScheduleService {
                                             Map<Long, Map<Long, String>> cache) {
         return cache.computeIfAbsent(courseId, id -> {
             Map<Long, String> classes = new LinkedHashMap<>();
-            for (Long classId : studentMapper.selectClassIdsByCourseId(id)) {
+            for (Long classId : enrollmentMapper.selectClassIdsByCourseId(id)) {
                 if (classId != null) {
                     classes.put(classId, classNames.getOrDefault(classId, "班级#" + classId));
                 }

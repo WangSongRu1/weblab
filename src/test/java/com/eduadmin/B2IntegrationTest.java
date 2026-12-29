@@ -32,10 +32,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 从 HTTP 层验证 B2 的真实行为（MockMvc + H2 + Spring 事务），覆盖前端实际调用参数。
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "eduadmin.enrollment.max-credits=12",
+        "spring.datasource.url=jdbc:h2:mem:eduadmin_b2;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql(scripts = {"/schema.sql", "/data.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+@Sql(scripts = {"/schema-h2.sql", "/data-b2.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class B2IntegrationTest {
 
     @Autowired
@@ -80,6 +83,21 @@ class B2IntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private JsonNode findCourseInB1List(String adminToken, long courseId) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/courses")
+                        .param("page", "1").param("size", "100")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn();
+        for (JsonNode course : json(result).path("data").path("list")) {
+            if (course.path("id").asLong() == courseId) {
+                return course;
+            }
+        }
+        throw new AssertionError("B1 课程列表中找不到课程 " + courseId);
     }
 
     @Test
@@ -144,6 +162,7 @@ class B2IntegrationTest {
         String student01 = login("student01", "123456");
         String teacher01 = login("teacher01", "123456");
         String teacher02 = login("teacher02", "123456");
+        String admin = login("admin", "admin123");
 
         JsonNode created = json(postJson("/api/enrollments", student04, "{\"courseId\":5}")
                 .andExpect(status().isOk())
@@ -152,6 +171,17 @@ class B2IntegrationTest {
         assertThat(enrollmentId).isPositive();
         assertThat(created.path("data").path("courseName").asText()).isEqualTo("大学英语");
         assertThat(created.path("data").path("score").isNull()).isTrue();
+
+        // 跨模块联调：B1 的课程列表实时统计 B2 的选课，且 B1 删除保护能识别 B2 的选课记录
+        JsonNode courseAfterEnroll = findCourseInB1List(admin, 5L);
+        // 课程 5 在基线测试数据里已有学生 3 的 1 条选课，本次新增后变为 2/30。
+        assertThat(courseAfterEnroll.path("enrolled").asLong()).isEqualTo(2L);
+        assertThat(courseAfterEnroll.path("remaining").asLong()).isEqualTo(28L);
+        JsonNode blockedDelete = json(mockMvc.perform(delete("/api/courses/5")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk()));
+        assertThat(blockedDelete.path("code").asInt()).isEqualTo(409);
+        assertThat(blockedDelete.path("message").asText()).contains("选课记录");
 
         mockMvc.perform(get("/api/enrollments").param("studentId", "4")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04))
@@ -190,6 +220,7 @@ class B2IntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0));
+        assertThat(findCourseInB1List(admin, 5L).path("enrolled").asLong()).isEqualTo(1L);
         mockMvc.perform(post("/api/enrollments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"courseId\":5}"))
@@ -211,7 +242,7 @@ class B2IntegrationTest {
                 .andExpect(jsonPath("$.code").value(403));
         mockMvc.perform(put("/api/enrollments/1/score").header(HttpHeaders.AUTHORIZATION, "Bearer " + student01)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"score\":95}"))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
         mockMvc.perform(put("/api/enrollments/1/score").header(HttpHeaders.AUTHORIZATION, "Bearer " + teacher01)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"score\":101}"))
@@ -317,7 +348,7 @@ class B2IntegrationTest {
                 + "\"weekRange\":\"1-16\",\"classroom\":\"新教室\"}";
         mockMvc.perform(post("/api/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + teacher01)
                         .contentType(MediaType.APPLICATION_JSON).content(validBody))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
 
         // 给“数据库系统”排到周二1-2：同教师(李秀兰)+同班级(1班/2班)均与“操作系统”冲突
@@ -367,7 +398,7 @@ class B2IntegrationTest {
 
         mockMvc.perform(post("/api/schedule/auto").header(HttpHeaders.AUTHORIZATION, "Bearer " + student01)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
 
         mockMvc.perform(post("/api/schedule/auto").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)

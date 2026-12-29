@@ -13,7 +13,7 @@ public interface ScheduleMapper extends BaseMapper<Schedule> {
     @Select("""
             <script>
             SELECT sv.id, sv.course_id, sv.weekday, sv.start_section, sv.end_section,
-                   sv.week_range, sv.classroom, sv.class_id,
+                   sv.week_range, sv.classroom,
                    c.name AS course_name, c.course_code, c.credits,
                    c.teacher_id, t.name AS teacher_name
             FROM schedule sv
@@ -45,7 +45,7 @@ public interface ScheduleMapper extends BaseMapper<Schedule> {
 
     @Select("""
             SELECT sv.id, sv.course_id, sv.weekday, sv.start_section, sv.end_section,
-                   sv.week_range, sv.classroom, sv.class_id,
+                   sv.week_range, sv.classroom,
                    c.name AS course_name, c.course_code, c.credits,
                    c.teacher_id, t.name AS teacher_name
             FROM schedule sv

@@ -17,7 +17,6 @@ public class ScheduleView {
     private Integer endSection;
     private String weekRange;
     private String classroom;
-    private Long classId;
     private String courseName;
     private String courseCode;
     private BigDecimal credits;

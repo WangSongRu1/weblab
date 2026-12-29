@@ -1,28 +1,53 @@
 package com.eduadmin.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.eduadmin.dto.CoursePopularity;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.eduadmin.entity.Course;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.util.List;
-
 public interface CourseMapper extends BaseMapper<Course> {
 
-    /**
-     * 锁定课程行后再统计人数并插入选课，避免并发超卖。
-     */
-    @Select("SELECT * FROM course WHERE id = #{id} FOR UPDATE")
-    Course selectByIdForUpdate(@Param("id") Long id);
-
+    /** 分页 + 关键字模糊查询（课程代码/课程名/任课教师/学期），联表统计已选与剩余名额 */
     @Select("""
-            SELECT c.name AS name, COUNT(e.id) AS `count`
+            <script>
+            SELECT c.*, t.name AS teacherName,
+                   COALESCE(e.cnt, 0) AS enrolled,
+                   GREATEST(c.capacity - COALESCE(e.cnt, 0), 0) AS remaining
             FROM course c
-            LEFT JOIN enrollment e ON e.course_id = c.id
-            GROUP BY c.id, c.name
-            ORDER BY COUNT(e.id) DESC, c.id ASC
-            LIMIT 10
+            LEFT JOIN teacher t ON c.teacher_id = t.id
+            LEFT JOIN (SELECT course_id, COUNT(*) AS cnt FROM enrollment GROUP BY course_id) e ON e.course_id = c.id
+            <where>
+              <if test="keyword != null and keyword != ''">
+                (c.course_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR t.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.semester LIKE CONCAT('%', #{keyword}, '%'))
+              </if>
+            </where>
+            ORDER BY c.id
+            </script>
             """)
-    List<CoursePopularity> selectCoursePopularity();
+    IPage<Course> selectPageVO(Page<Course> page, @Param("keyword") String keyword);
+
+    /** 单条详情（带教师姓名、已选人数、剩余名额） */
+    @Select("""
+            SELECT c.*, t.name AS teacherName,
+                   COALESCE(e.cnt, 0) AS enrolled,
+                   GREATEST(c.capacity - COALESCE(e.cnt, 0), 0) AS remaining
+            FROM course c
+            LEFT JOIN teacher t ON c.teacher_id = t.id
+            LEFT JOIN (SELECT course_id, COUNT(*) AS cnt FROM enrollment GROUP BY course_id) e ON e.course_id = c.id
+            WHERE c.id = #{id}
+            """)
+    Course selectDetail(@Param("id") Long id);
+
+    /** 删除保护：该课程是否存在选课记录 */
+    @Select("SELECT COUNT(*) FROM enrollment WHERE course_id = #{courseId}")
+    long countEnrollments(@Param("courseId") Long courseId);
+
+    /** 删除保护：该课程是否存在排课记录 */
+    @Select("SELECT COUNT(*) FROM schedule WHERE course_id = #{courseId}")
+    long countSchedules(@Param("courseId") Long courseId);
 }

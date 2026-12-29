@@ -2,13 +2,38 @@ package com.eduadmin.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.eduadmin.dto.EnrollmentView;
+import com.eduadmin.entity.Course;
 import com.eduadmin.entity.Enrollment;
+import com.eduadmin.entity.Student;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
 public interface EnrollmentMapper extends BaseMapper<Enrollment> {
+
+    /**
+     * 选课事务的第一把锁：锁学生，保证同一个学生的并发选课串行校验学分/时间。
+     */
+    @Select("SELECT * FROM student WHERE id = #{id} FOR UPDATE")
+    Student selectStudentForUpdate(@Param("id") Long id);
+
+    /**
+     * 第二把锁：锁课程行，避免同一课程的并发选课超卖。
+     */
+    @Select("SELECT * FROM course WHERE id = #{id} FOR UPDATE")
+    Course selectCourseForUpdate(@Param("id") Long id);
+
+    /**
+     * 课程选课学生涉及的行政班（B1 的 schedule 表没有 class_id，班级冲突由此推导）。
+     */
+    @Select("""
+            SELECT DISTINCT s.class_id
+            FROM enrollment e
+            JOIN student s ON s.id = e.student_id
+            WHERE e.course_id = #{courseId} AND s.class_id IS NOT NULL
+            """)
+    List<Long> selectClassIdsByCourseId(@Param("courseId") Long courseId);
 
     @Select("""
             <script>

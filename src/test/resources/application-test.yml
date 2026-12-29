@@ -1,14 +1,13 @@
+# 集成测试专用配置：使用 H2 内存库（MySQL 兼容模式），不依赖本机 MySQL
 spring:
   datasource:
-    url: jdbc:h2:mem:eduadmin;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:eduadmin;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
-    password:
+    password: ""
   sql:
     init:
-      mode: never
-
-eduadmin:
-  enrollment:
-    # 测试用小上限，便于覆盖“超学分”边界；生产默认值见 application.yml。
-    max-credits: 12
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema-h2.sql
+      data-locations: classpath:data-h2.sql

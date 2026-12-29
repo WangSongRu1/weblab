@@ -95,7 +95,8 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- B2 的集成测试使用内存 H2，不连接真实 MySQL -->
+
+        <!-- 测试用内存库（H2 MySQL 兼容模式），仅 test 作用域，不影响生产 -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>

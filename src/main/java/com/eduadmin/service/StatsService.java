@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -104,7 +105,24 @@ public class StatsService {
 
     @Transactional(readOnly = true)
     public List<CoursePopularity> coursePopularity() {
-        return courseMapper.selectCoursePopularity();
+        // B1 的 CourseMapper 不提供“选课热度 Top10”，B2 用双方都有的基础数据自行聚合：
+        // 选课人数降序；人数相同按课程 id 升序，保证结果稳定。
+        Map<Long, Long> countByCourse = new HashMap<>();
+        for (Enrollment enrollment : enrollmentMapper.selectList(null)) {
+            countByCourse.merge(enrollment.getCourseId(), 1L, Long::sum);
+        }
+        List<Course> courses = new ArrayList<>(courseMapper.selectList(null));
+        courses.sort(Comparator.comparing(Course::getId));
+        return courses.stream()
+                .map(course -> {
+                    CoursePopularity item = new CoursePopularity();
+                    item.setName(course.getName());
+                    item.setCount(countByCourse.getOrDefault(course.getId(), 0L));
+                    return item;
+                })
+                .sorted(Comparator.comparing(CoursePopularity::getCount).reversed())
+                .limit(10)
+                .toList();
     }
 
     private long count(Long value) {
