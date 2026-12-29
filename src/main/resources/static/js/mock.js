@@ -140,7 +140,7 @@
     users.push({ id: uid, username: 'student' + String(i + 1).padStart(2, '0'), password: '123456', role: 'STUDENT', realName: s.name, refId: s.id });
   });
 
-  /* ---------------- 课程（15 门，2026-2027-1 学期） ---------------- */
+  /* ---------------- 课程（40 门，2026-2027-1 学期） ---------------- */
   const courseDefs = [
     ['CS101', '数据结构', 1, 4, 64, 60], ['CS102', '操作系统', 2, 4, 64, 60],
     ['CS103', '计算机组成原理', 3, 3.5, 56, 55], ['CS104', '计算机网络', 4, 3, 48, 60],
@@ -238,12 +238,21 @@
   seedEnroll(2, [[1, 45], [2, 38], [10, 71], [11, 66], [4, null]]);
   // 学生 3：2 门不及格 → 预警
   seedEnroll(3, [[1, 58], [3, 42], [10, 55], [11, 60], [12, null]]);
-  // 其余学生：从 20 门候选池中随机选 4-6 门（含 2026-2027-1 在修课程，部分暂无成绩）
+  // 其余学生：从候选池确定性选取 4-6 门，成绩也由学号/课程号推导，保证每次刷新数据一致
   const pickPool = [1, 2, 3, 4, 7, 10, 11, 12, 16, 17, 19, 20, 28, 29, 33, 35, 36, 38, 5, 8];
   students.slice(3).forEach((s) => {
-    const picks = pickPool.filter(() => Math.random() > 0.62).slice(0, 6);
-    // 挂科率约 6%、在修无成绩约 8%，预警主要由 2、3 号学生构成，符合真实教务场景
-    seedEnroll(s.id, picks.map(cid => [cid, Math.random() > 0.14 ? 62 + Math.floor(Math.random() * 37) : (Math.random() > 0.55 ? null : 42 + Math.floor(Math.random() * 16))]));
+    const count = 4 + (s.id % 3); // 4-6 门
+    const picks = [];
+    for (let i = 0; i < count; i++) {
+      const cid = pickPool[(s.id * 7 + i * 3) % pickPool.length];
+      if (!picks.includes(cid)) picks.push(cid);
+    }
+    // 约 8% 在修无成绩；其余学生成绩保持在 72-98，预警固定由 2、3 号学生构成，便于稳定演示
+    seedEnroll(s.id, picks.map((cid, idx) => {
+      const roll = (s.id * 31 + cid * 17 + idx * 13) % 100;
+      const score = roll < 8 ? null : 72 + ((s.id * 7 + cid * 11 + idx * 5) % 27);
+      return [cid, score];
+    }));
   });
 
   /* ---------------- join 辅助 ---------------- */
@@ -309,7 +318,7 @@
   /* ---------------- 学业画像 / 预警 ---------------- */
   function gpaOf(list) {
     const scored = list.filter(e => e.score !== null && e.score !== undefined);
-    if (!scored.length) return 0;
+    if (!scored.length) return null;
     const map = s => (s >= 90 ? 4.0 : s >= 85 ? 3.7 : s >= 82 ? 3.3 : s >= 78 ? 3.0 : s >= 75 ? 2.7 : s >= 72 ? 2.3 : s >= 68 ? 2.0 : s >= 64 ? 1.5 : s >= 60 ? 1.0 : 0);
     const sum = scored.reduce((acc, e) => acc + map(e.score) * (courses.find(c => c.id === e.courseId)?.credits || 0), 0);
     const wsum = scored.reduce((acc, e) => acc + (courses.find(c => c.id === e.courseId)?.credits || 0), 0);
@@ -320,15 +329,16 @@
       const mine = enrollments.filter(e => e.studentId === s.id);
       const failed = mine.filter(e => e.score !== null && e.score < 60);
       const gpa = gpaOf(mine);
-      const isWarn = failed.length >= 2 || gpa < 2.0;
+      const lowGpa = gpa !== null && gpa < 2.0;
+      const isWarn = failed.length >= 2 || lowGpa;
       return {
         studentId: s.id, studentNo: s.studentNo, name: s.name,
         className: (classes.find(c => c.id === s.classId) || {}).className || '-',
         gpa, failCount: failed.length,
         failCourses: failed.map(e => (courses.find(c => c.id === e.courseId) || {}).name).filter(Boolean),
         reason: failed.length >= 2 ? `不及格课程 ${failed.length} 门（${failed.map(e => (courses.find(c => c.id === e.courseId) || {}).name).join('、')}）`
-          : gpa < 2.0 ? `GPA ${gpa} 低于 2.0` : '',
-        level: failed.length >= 2 ? 'HIGH' : gpa < 2.0 ? 'MEDIUM' : 'NONE',
+          : lowGpa ? `GPA ${gpa} 低于 2.0` : '',
+        level: failed.length >= 2 ? 'HIGH' : lowGpa ? 'MEDIUM' : 'NONE',
         warn: isWarn,
       };
     }).filter(w => w.warn);
@@ -339,13 +349,14 @@
     const s = students.find(x => x.id === studentId) || students[0];
     const mine = enrollments.filter(e => e.studentId === s.id);
     const gpa = gpaOf(mine);
+    const gpaText = gpa === null ? '暂无' : gpa;
     const failed = mine.filter(e => e.score !== null && e.score < 60)
       .map(e => ({ name: (courses.find(c => c.id === e.courseId) || {}).name, score: e.score }));
     const w = warnings().find(x => x.studentId === s.id);
     const doneCredits = mine.filter(e => e.score !== null && e.score >= 60)
       .reduce((a, e) => a + (courses.find(c => c.id === e.courseId)?.credits || 0), 0);
     const lines = [];
-    lines.push(`${s.name} 同学你好，基于你的学业数据（当前 GPA ${gpa}，已获学分 ${doneCredits}）为你生成建议：`);
+    lines.push(`${s.name} 同学你好，基于你的学业数据（当前 GPA ${gpaText}，已获学分 ${doneCredits}）为你生成建议：`);
     if (failed.length) lines.push(`【补修优先】${failed.map(f => `${f.name}（${f.score} 分）`).join('、')} 尚未通过，建议下学期优先重修这些课程，避免预警等级升高。`);
     if (w) lines.push(`【学业预警】你当前处于预警状态（${w.reason}），建议主动联系班主任与任课教师，制定周度复习计划。`);
     else lines.push(`【学业状态】当前无预警记录，请保持。`);
@@ -384,7 +395,8 @@
   function crud(base, store, viewFn, nameCn) {
     route('GET', base, (p) => ok(paged(store.map(viewFn), p)));
     route('POST', base, (p, body) => {
-      if (body.name === undefined || body.name === '') return fail(400, `${nameCn}名称不能为空`);
+      const nameField = base === '/classes' ? 'className' : 'name';
+      if (body[nameField] === undefined || body[nameField] === '') return fail(400, `${nameCn}名称不能为空`);
       const dupField = base === '/students' ? 'studentNo' : base === '/teachers' ? 'teacherNo' : base === '/courses' ? 'courseCode' : 'className';
       if (body[dupField] && store.some(x => x[dupField] === body[dupField])) return fail(409, `${nameCn}编码/名称已存在`);
       const item = { id: nextId(), ...body };
@@ -451,6 +463,10 @@
   route('PUT', '/enrollments/:id/score', (p, body) => {
     const e = enrollments.find(x => x.id === +p.id);
     if (!e) return fail(404, '选课记录不存在');
+    if (body.score === null || body.score === '') {
+      e.score = null;
+      return ok(enrollmentView(e), '成绩已清空');
+    }
     const score = Number(body.score);
     if (isNaN(score) || score < 0 || score > 100) return fail(400, '成绩必须是 0-100 的数字');
     e.score = score;
@@ -514,6 +530,9 @@
   /* 统计 */
   route('GET', '/stats/overview', () => {
     const w = warnings();
+    const gpas = students
+      .map(s => gpaOf(enrollments.filter(e => e.studentId === s.id)))
+      .filter(g => g !== null);
     return ok({
       studentCount: students.length,
       teacherCount: teachers.length,
@@ -521,7 +540,7 @@
       classCount: classes.length,
       enrollmentCount: enrollments.length,
       warningCount: w.length,
-      avgGpa: +(students.reduce((a, s) => a + gpaOf(enrollments.filter(e => e.studentId === s.id)), 0) / students.length).toFixed(2),
+      avgGpa: gpas.length ? +(gpas.reduce((a, g) => a + g, 0) / gpas.length).toFixed(2) : 0,
       openCourseCount: courses.filter(c => c.status === 'OPEN').length,
     });
   });
@@ -577,8 +596,9 @@
     const mine = enrollments.filter(e => e.studentId === sid);
     const done = mine.filter(e => e.score !== null && e.score >= 60);
     const doneCredits = done.reduce((a, e) => a + (courses.find(c => c.id === e.courseId)?.credits || 0), 0);
+    const currentGpa = gpaOf(mine) ?? 0;
     const gpaTrend = ['2024-秋', '2025-春', '2025-秋', '2026-春'].map((sem, i) => ({
-      semester: sem, gpa: +Math.min(4, Math.max(1.2, gpaOf(mine) + (i - 2) * 0.18)).toFixed(2),
+      semester: sem, gpa: +Math.min(4, Math.max(1.2, currentGpa + (i - 2) * 0.18)).toFixed(2),
     }));
     const byPrefix = prefix => mine.filter(e => (courses.find(c => c.id === e.courseId) || {}).courseCode?.startsWith(prefix));
     const avg = list => {
@@ -586,7 +606,7 @@
       return sc.length ? +(sc.reduce((a, e) => a + e.score, 0) / sc.length).toFixed(1) : 0;
     };
     return ok({
-      gpa: gpaOf(mine), doneCredits, requiredCredits: 160,
+      gpa: currentGpa, doneCredits, requiredCredits: 160,
       gpaTrend,
       radar: {
         dimensions: ['专业核心', '数学基础', '外语', '公共必修', '实践创新'],

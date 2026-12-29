@@ -168,7 +168,7 @@
     let courses;
     if (user.role === 'TEACHER') {
       const data = await API.get('/courses', { params: { page: 1, size: 100 } });
-      courses = data.list.filter(c => true); /* 后端按 token 过滤最佳；mock 简化由前端展示全部并标注 */
+      courses = data.list.filter(c => c.teacherId === user.refId);
     } else {
       const data = await API.get('/courses', { params: { page: 1, size: 100 } });
       courses = data.list;
@@ -280,7 +280,7 @@
       container.innerHTML = '<div id="enrWrap"></div><div id="scoreWrap" style="margin-top:22px"></div>';
       await Promise.all([
         renderAdminOverview(container.querySelector('#enrWrap')),
-        renderScoreEntry(container.querySelector('#scoreWrap')),
+        renderScoreEntry(container.querySelector('#scoreWrap'), user),
       ]);
     })();
   }
