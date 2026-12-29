@@ -20,6 +20,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP VIEW IF EXISTS v_student_academic_summary;
 DROP VIEW IF EXISTS v_course_enrollment_stats;
 
+DROP TABLE IF EXISTS curriculum_plan;
 DROP TABLE IF EXISTS recommendation_log;
 DROP TABLE IF EXISTS schedule;
 DROP TABLE IF EXISTS enrollment;
@@ -113,16 +114,35 @@ CREATE TABLE course (
   capacity    INT           NOT NULL DEFAULT 0 COMMENT '选课容量',
   semester    VARCHAR(20)   NOT NULL DEFAULT '2026-2027-1' COMMENT '开课学期，如 2026-2027-1',
   status      VARCHAR(20)   NOT NULL DEFAULT 'OPEN' COMMENT '开设状态：OPEN 开设中 / CLOSED 已停开',
+  category    VARCHAR(30)   NOT NULL DEFAULT '专业选修' COMMENT '课程分类：通识必修 / 学科基础 / 专业核心 / 专业选修 / 实践环节',
   PRIMARY KEY (id),
   UNIQUE KEY uk_course_code (course_code),
   KEY idx_course_teacher_semester (teacher_id, semester, status),
   KEY idx_course_semester_status (semester, status),
+  KEY idx_course_category (category, semester),
   CONSTRAINT fk_course_teacher FOREIGN KEY (teacher_id) REFERENCES teacher (id),
   CONSTRAINT chk_course_credits CHECK (credits >= 0 AND credits <= 20),
   CONSTRAINT chk_course_hours CHECK (hours >= 0),
   CONSTRAINT chk_course_capacity CHECK (capacity > 0),
-  CONSTRAINT chk_course_status CHECK (status IN ('OPEN', 'CLOSED'))
+  CONSTRAINT chk_course_status CHECK (status IN ('OPEN', 'CLOSED')),
+  CONSTRAINT chk_course_category CHECK (category IN ('通识必修', '学科基础', '专业核心', '专业选修', '实践环节'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课程主表';
+
+-- ------------------------------------------------------------
+-- 5.1 培养方案模块表：定义各课程分类应修满的学分与修读要求
+-- ------------------------------------------------------------
+CREATE TABLE curriculum_plan (
+  id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  category         VARCHAR(30)   NOT NULL COMMENT '课程分类/培养方案模块',
+  required_credits DECIMAL(4, 1) NOT NULL COMMENT '要求修满学分',
+  min_courses      INT           NOT NULL DEFAULT 0 COMMENT '建议最少修读门数',
+  is_required      TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否必修模块：1 必修 / 0 选修',
+  description      VARCHAR(200)  NULL COMMENT '模块说明',
+  sort_order       INT           NOT NULL DEFAULT 0 COMMENT '展示顺序',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_plan_category (category),
+  CONSTRAINT chk_plan_credits CHECK (required_credits >= 0)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '培养方案模块要求表';
 
 -- ------------------------------------------------------------
 -- 6. 选课与成绩表
@@ -200,6 +220,7 @@ SELECT
   c.id AS course_id,
   c.course_code,
   c.name AS course_name,
+  c.category,
   c.semester,
   c.capacity,
   COUNT(e.id) AS enrolled_count,
@@ -209,7 +230,7 @@ LEFT JOIN enrollment e
   ON e.course_id = c.id
  AND e.semester = c.semester
  AND e.status = 'NORMAL'
-GROUP BY c.id, c.course_code, c.name, c.semester, c.capacity;
+GROUP BY c.id, c.course_code, c.name, c.category, c.semester, c.capacity;
 
 CREATE OR REPLACE VIEW v_student_academic_summary AS
 SELECT

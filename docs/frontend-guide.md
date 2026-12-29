@@ -79,3 +79,13 @@ Token 可能过期，或账号被禁用。重新登录或检查 `user.status`。
 **临时纯静态演示**
 
 可将 `USE_MOCK` 改为 `true`，但正式答辩必须改回 `false`，以证明数据真正落库。
+
+## 8. 全局动效（可插拔）
+
+`css/style.css`（含基础样式与动效样式，原 `animations.css` 已合并，全站仅一个样式文件避免混用旧版本）+ `js/effects.js` 为整套选课系统提供统一动效，已在 `index.html`、`main.html`、`innovation.html` 引入：
+
+- **入场**：页面/列表渲染错峰淡入上浮，统计数字滚动；
+- **插入**：单条新增卡片、表格行、课程块自动播放插入动画与高亮光环；
+- **移除**：退选/删除行先播放退场动画再刷新数据，退选 Toast 提供「撤销退选」重新插入；
+- **反馈**：按钮点击涟漪、Toast 图标与进度条、弹窗弹性动画。
+- 尊重系统 `prefers-reduced-motion` 设置；业务代码也可主动调用 `FX.insert(el)`、`FX.remove(el, cb)`、`FX.countUp(el)`。

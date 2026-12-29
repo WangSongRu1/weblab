@@ -1,4 +1,5 @@
 -- 集成测试用 H2 建表脚本（与 sql/schema.sql 结构一致，去掉 MySQL 专有语法）
+DROP TABLE IF EXISTS curriculum_plan;
 DROP TABLE IF EXISTS recommendation_log;
 DROP TABLE IF EXISTS schedule;
 DROP TABLE IF EXISTS enrollment;
@@ -60,10 +61,22 @@ CREATE TABLE course (
   capacity    INT           NOT NULL DEFAULT 0,
   semester    VARCHAR(20)   NOT NULL DEFAULT '2026-2027-1',
   status      VARCHAR(20)   NOT NULL DEFAULT 'OPEN',
+  category    VARCHAR(30)   NOT NULL DEFAULT '专业选修',
   CONSTRAINT chk_course_credits CHECK (credits >= 0 AND credits <= 20),
   CONSTRAINT chk_course_hours CHECK (hours >= 0),
   CONSTRAINT chk_course_capacity CHECK (capacity > 0),
-  CONSTRAINT chk_course_status CHECK (status IN ('OPEN', 'CLOSED'))
+  CONSTRAINT chk_course_status CHECK (status IN ('OPEN', 'CLOSED')),
+  CONSTRAINT chk_course_category CHECK (category IN ('通识必修', '学科基础', '专业核心', '专业选修', '实践环节'))
+);
+
+CREATE TABLE curriculum_plan (
+  id               BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  category         VARCHAR(30)   NOT NULL UNIQUE,
+  required_credits DECIMAL(4, 1) NOT NULL,
+  min_courses      INT           NOT NULL DEFAULT 0,
+  is_required      TINYINT(1)    NOT NULL DEFAULT 0,
+  description      VARCHAR(200)  NULL,
+  sort_order       INT           NOT NULL DEFAULT 0
 );
 
 CREATE TABLE enrollment (

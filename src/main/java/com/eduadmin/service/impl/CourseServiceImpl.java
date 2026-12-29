@@ -19,9 +19,9 @@ public class CourseServiceImpl implements CourseService {
     private final TeacherMapper teacherMapper;
 
     @Override
-    public PageResult<Course> page(long page, long size, String keyword) {
+    public PageResult<Course> page(long page, long size, String keyword, String category) {
         Page<Course> p = new Page<>(Math.max(1, page), Math.min(100, Math.max(1, size)));
-        return PageResult.of(courseMapper.selectPageVO(p, trimToNull(keyword)));
+        return PageResult.of(courseMapper.selectPageVO(p, trimToNull(keyword), trimToNull(category)));
     }
 
     @Override
@@ -87,6 +87,9 @@ public class CourseServiceImpl implements CourseService {
         }
         if (course.getName() != null) {
             course.setName(course.getName().trim());
+        }
+        if (course.getCategory() == null || course.getCategory().isBlank()) {
+            course.setCategory("专业选修");
         }
     }
 

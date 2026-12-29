@@ -11,3 +11,8 @@ spring:
       encoding: UTF-8
       schema-locations: classpath:schema-h2.sql
       data-locations: classpath:data-h2.sql
+
+eduadmin:
+  ai:
+    # 集成测试不依赖本机 Ollama，强制走离线规则引擎并覆盖降级分支
+    enabled: false

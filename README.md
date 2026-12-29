@@ -38,6 +38,8 @@
 | 后端 | Java 17、Spring Boot 3.5、Spring MVC、MyBatis-Plus 3.5、JWT、BCrypt、Maven |
 | 数据库 | MySQL 8.0+，InnoDB，utf8mb4 |
 | 测试 | JUnit 5、Spring Boot Test、H2 MySQL 兼容模式 |
+| 智能 | 本地 Ollama（qwen2.5:0.5b）+ 离线规则引擎自动降级 |
+| 工程化 | springdoc-openapi（Swagger UI）、Docker Compose、启动脚本 |
 | 部署 | 前端资源位于 `src/main/resources/static/`，与后端同源单服务启动 |
 
 ## 四、数据库设计
@@ -56,6 +58,7 @@ erDiagram
     COURSE ||--o{ SCHEDULE : "course_id"
     STUDENT ||--o{ RECOMMENDATION_LOG : "student_id"
     COURSE ||--o{ RECOMMENDATION_LOG : "course_id"
+    CURRICULUM_PLAN ||--o{ COURSE : "category"
 ```
 
 ### 4.2 数据表
@@ -66,7 +69,8 @@ erDiagram
 | `teacher` | 教师档案 | 工号唯一，可关联登录账号 |
 | `class_info` | 班级 | 保存专业、年级、班主任 |
 | `student` | 学生档案 | 学号唯一，关联班级与登录账号 |
-| `course` | 课程 | 一行代表某学期开设的一门课程 |
+| `course` | 课程 | 一行代表某学期开设的一门课程，含 `category` 课程分类 |
+| `curriculum_plan` | 培养方案模块 | 定义五大分类的要求学分、必修/选修与建议门数，合计 160 学分 |
 | `enrollment` | 选课与成绩 | `NULL` 为未出分，`WITHDRAWN` 为已退选 |
 | `schedule` | 排课 | 支持复杂周次表达式 |
 | `recommendation_log` | 推荐记录 | 保存算法、匹配分和可解释理由 |
@@ -77,8 +81,10 @@ erDiagram
 - **重新选课**：复用原 `WITHDRAWN` 记录，改回 `NORMAL`，更新选课时间并清空旧成绩。
 - **GPA**：按学分加权平均；90 分对应 4.0，60 分对应 1.0；无成绩返回 `NULL`。
 - **学业预警**：不及格不少于 2 门为 `HIGH`；否则 GPA 低于 2.0 为 `MEDIUM`。
+- **培养方案**：课程按「通识必修 / 学科基础 / 专业核心 / 专业选修 / 实践环节」分类，按模块计算已修学分、缺口与进度，支持按方案补齐学分选课。
 - **推荐记录**：真实推荐接口写入 `recommendation_log`，便于解释与复盘。
-- **账号安全**：新增师生自动创建同名账号；禁用账号后旧 Token 立即失效。
+- **学业助手**：先由规则引擎基于真实数据得出结论，再交给本地 qwen2.5:0.5b 润色；模型不可用或输出异常时自动回退离线规则答案。
+- **账号安全**：新增师生自动创建同名账号；禁用账号后旧 Token 立即失效；登录连续失败 5 次锁定 5 分钟；修改密码需校验原密码且新密码至少 8 位含字母和数字；Token 剩余不足 15 分钟自动续期。
 
 两个统计视图：
 
@@ -141,7 +147,42 @@ mvn clean package -DskipTests
 java -jar target/eduadmin-0.0.1-SNAPSHOT.jar
 ```
 
+也可以直接用脚本（缺 JAR 会自动打包，默认 DB 密码 `123456`）：
+
+```bash
+scripts\start.bat          # Windows
+scripts/start.sh 8080      # Git Bash / macOS / Linux
+```
+
 访问：<http://localhost:8080>
+
+| 地址 | 说明 |
+| --- | --- |
+| <http://localhost:8080> | 系统首页 |
+| <http://localhost:8080/swagger-ui.html> | Swagger 接口文档（28 组接口，可 Authorize 后直接调试） |
+| <http://localhost:8080/v3/api-docs> | OpenAPI JSON |
+| <http://localhost:8080/api/health> | 健康检查（Docker / 脚本探活用） |
+
+### 5.5 本地大模型（可选，不装也能跑）
+
+学业助手默认会尝试调用本机 Ollama 的 `qwen2.5:0.5b`（约 0.4GB，4GB 显存即可）：
+
+```bash
+ollama pull qwen2.5:0.5b
+ollama serve
+```
+
+可用环境变量调整：`AI_ENABLED`（默认 true）、`OLLAMA_BASE_URL`（默认 `http://localhost:11434`）、`OLLAMA_MODEL`（默认 `qwen2.5:0.5b`）、`OLLAMA_TIMEOUT_SECONDS`（默认 25）。未启动 Ollama 或超时时自动回退离线规则引擎，页面会标注当前引擎。
+
+### 5.6 Docker Compose 一键启动
+
+```bash
+docker compose up -d --build      # 首次自动建库、灌演示数据并启动应用
+docker compose logs -f app
+docker compose down               # 停止（数据卷保留）；加 -v 清空数据库重新初始化
+```
+
+容器内 MySQL 为 `mysql:8.0`，应用通过 `host.docker.internal:11434` 访问宿主机 Ollama。
 
 ```bash
 mvn clean test
@@ -171,15 +212,19 @@ mvn clean test
 ### 7.2 选课与成绩
 
 - 学生选课、退选、查看本人记录；
+- 课程按五大分类展示与筛选，并提供「按培养方案选课」视图：模块学分进度、缺口提示、按方案补齐学分一键选课；
 - 课程状态、容量、重复选课、学分上限、时间冲突校验；
-- 退选保留历史，重新选课复用原记录；
+- 退选保留历史，重新选课复用原记录；退选后页面即时刷新名单、计数、学分与课表；
 - 教师仅能录入本人课程成绩，支持修改和清空；
 - 空成绩不参与 GPA 计算。
 
 ### 7.3 课表与排课
 
 - 学生/教师个人课表，管理员全校课表；
+- 课表按 1-2、3-4、5-6、7-8、9-10、11-12 六个连堂时段合并为整块，一节课不再拆成两段；同一时段多门课并列展示（超过 3 门可点击展开），网格与「课程时间表」整合在同一卡片内；
+- 色块与时间表均展示课程名称、节次、具体起止时间、周次、教室与教师；
 - 手动排课、自动排课、清空当前学期并重排；
+- **加权评分自动排课（V2）**：课程按约束紧度排序，候选时段按「时段偏好 / 同课程错天 / 教师日负荷 / 班级日负荷 / 教室容量贴合」五项因子打分取最优，每条结果带 `score` 与可读 `reason`，并给出平均分；
 - 教师、班级、教室三重冲突检测；
 - 支持 `1-16`、`1-8,10-16` 等周次表达式。
 
@@ -195,7 +240,7 @@ mvn clean test
 - Top 6 智能选课推荐；
 - 匹配分与可解释理由；
 - 学分进度、GPA 趋势、知识结构雷达；
-- 离线学业助手，回答选课、学业状态和重修问题；
+- 学业助手：**本地 Ollama qwen2.5:0.5b** 润色 + 离线规则引擎兜底（`engine` / `degraded` 可观测）；
 - 推荐结果写入数据库，支持后续效果分析。
 
 ## 八、8 分钟演示动线
@@ -214,6 +259,7 @@ mvn clean test
 
 ## 九、文档与当前进度
 
+- 演进历程与总体设计逻辑（展示用）：[docs/project-evolution.md](docs/project-evolution.md)
 - 接口清单：[docs/api.md](docs/api.md)
 - 数据库设计：[docs/database-design.md](docs/database-design.md)
 - 前端接入：[docs/frontend-guide.md](docs/frontend-guide.md)
@@ -221,16 +267,18 @@ mvn clean test
 
 当前已完成：
 
-- 真实 Spring Boot 后端与 8 张业务表；
-- 登录、JWT、角色校验、账号状态实时校验；
+- 真实 Spring Boot 后端与 9 张业务表（含培养方案模块表）；
+- 登录、JWT 续期、角色校验、账号状态实时校验、登录失败锁定、修改密码；
 - 五类基础数据 CRUD；
-- 选课、退选、重新选课、成绩、排课、统计、预警；
-- 推荐、画像、离线建议真实接口；
-- 前端默认连接真实后端；
+- 选课、退选、重新选课、成绩、加权评分自动排课、统计、预警；
+- 课程分类与按培养方案选课（进度、缺口、一键补齐）；
+- 推荐、画像、本地大模型学业助手（含离线降级）；
+- 前端默认连接真实后端，全局动效与课表连堂整块展示；
+- OpenAPI 文档、Docker Compose、启动脚本；
 - 27 项自动化测试；
 - 完整演示数据下管理员、教师、学生主要页面联调。
 
-后续可扩展：教室独立管理、学期管理、选课开放周期、预警跟进、推荐反馈、导入导出、操作日志、大模型增强和答辩物料。
+后续可扩展：教室独立管理、学期管理、选课开放周期、预警跟进、推荐反馈、导入导出、操作日志和答辩物料。
 
 ## 十、常见问题
 
@@ -241,5 +289,7 @@ mvn clean test
 | 登录返回 401 | 检查密码、Token 和账号是否被禁用 |
 | 新增师生无法登录 | 账号名为学号/工号，初始密码默认 `123456` |
 | 自动排课无结果 | 点击“清空并重排”，或先删除已有课表 |
+| 学业助手显示“离线规则引擎” | 本机未启动 Ollama 或模型未拉取，执行 `ollama pull qwen2.5:0.5b` 后自动切换 |
+| 登录提示“失败次数过多” | 连续失败 5 次会锁定 5 分钟，等待或重启服务重置内存计数 |
 | 推荐结果为空 | 检查当前学期是否还有未选且有余量的开放课程 |
 | 演示数据被改乱 | 重新执行 `sql/data.sql` 重置 |

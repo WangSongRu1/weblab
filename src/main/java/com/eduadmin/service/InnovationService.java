@@ -36,6 +36,7 @@ public class InnovationService {
     private final CourseMapper courseMapper;
     private final EnrollmentMapper enrollmentMapper;
     private final RecommendationLogMapper recommendationLogMapper;
+    private final OllamaClient ollamaClient;
 
     @Value("${eduadmin.current-semester:2026-2027-1}")
     private String currentSemester;
@@ -127,33 +128,77 @@ public class InnovationService {
         return recommendations.stream().limit(6).toList();
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * 学业助手：优先调用本地 Ollama 模型（qwen2.5:0.5b），把真实学业数据作为上下文拼进 prompt，
+     * 模型不可用 / 超时则自动回退到离线规则引擎，保证离线也能演示。
+     */
     public Map<String, Object> advice(String question, Long requestedStudentId, CurrentUser user) {
         Long studentId = resolveStudentId(requestedStudentId, user);
         if (question == null || question.trim().isEmpty()) throw new ApiException(400, "问题不能为空");
+        String q = question.trim();
         Map<String, Object> profile = profile(studentId, user);
         List<Map<String, Object>> recommendations = recommendList(studentId, false);
-        String q = question.trim();
-        String answer;
+        String ruleAnswer = ruleAnswer(q, studentId, profile, recommendations);
+        String llmAnswer = askLocalModel(ruleAnswer);
+        boolean degraded = llmAnswer == null;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("answer", degraded ? ruleAnswer : llmAnswer);
+        result.put("degraded", degraded);
+        result.put("engine", degraded ? "OFFLINE_RULE_ENGINE" : "OLLAMA:" + ollamaClient.modelName());
+        result.put("studentId", studentId);
+        return result;
+    }
+
+    /** 离线规则引擎：按关键词分支生成回答（模型不可用时兜底）。 */
+    private String ruleAnswer(String q, Long studentId, Map<String, Object> profile,
+                              List<Map<String, Object>> recommendations) {
         if (q.contains("重修") || q.contains("不及格")) {
-            List<String> failed = activeEnrollments(studentId).stream()
-                    .filter(GradeCalculator::isFailed)
-                    .map(e -> courseMapper.selectById(e.getCourseId()))
-                    .filter(Objects::nonNull).map(Course::getName).toList();
-            answer = failed.isEmpty()
+            List<String> failed = failedCourseNames(studentId);
+            return failed.isEmpty()
                     ? "当前有效选课记录中没有不及格课程。建议保持当前 GPA，并优先完成专业必修课程。"
                     : "检测到不及格课程：" + String.join("、", failed) + "。建议在下一学期关注重修通知，先修复必修学分，再安排拓展课程。";
         } else if (q.contains("选课") || q.contains("下学期") || q.contains("推荐")) {
-            answer = recommendations.isEmpty() ? "当前没有更多开放课程，建议咨询教务老师后续选课安排。"
+            return recommendations.isEmpty() ? "当前没有更多开放课程，建议咨询教务老师后续选课安排。"
                     : "结合余量、学分和培养计划，建议优先了解：" + recommendations.stream().limit(3)
                             .map(r -> r.get("courseName") + "（匹配 " + r.get("matchScore") + "%）")
                             .toList().toString() + "。推荐理由可在推荐列表中查看。";
-        } else {
-            answer = "你当前 GPA 为 " + profile.get("gpa") + "，已获 " + profile.get("doneCredits")
-                    + " 学分。建议先保障必修课通过率，再结合兴趣选择 1—2 门拓展课程，并定期查看学业预警。";
         }
-        return Map.of("answer", answer, "degraded", true, "engine", "OFFLINE_RULE_ENGINE",
-                "studentId", studentId);
+        return "你当前 GPA 为 " + profile.get("gpa") + "，已获 " + profile.get("doneCredits")
+                + " 学分。建议先保障必修课通过率，再结合兴趣选择 1—2 门拓展课程，并定期查看学业预警。";
+    }
+
+    /** 本地模型只做"润色"：把规则引擎已确定的结论改写得更亲切自然；失败或输出异常返回 null 由调用方降级。 */
+    private String askLocalModel(String ruleAnswer) {
+        if (ollamaClient == null || !ollamaClient.isEnabled()) {
+            return null;
+        }
+        // 0.5B 小模型对长上下文容易"复读"，因此只给一句待改写的话，结论与数据由规则引擎保证
+        String system = "你是学业助手。把用户给出的句子改写得更亲切、更通顺，不超过 90 字。"
+                + "必须保留所有课程名、数字和结论，不得新增或删除信息，只输出改写后的一句话，不要标题或前缀。";
+        String polished = ollamaClient.chat(system, "改写这句话：" + ruleAnswer);
+        if (polished == null) {
+            return null;
+        }
+        return sanitizeModelOutput(polished, ruleAnswer);
+    }
+
+    /** 校验小模型输出：剥掉偶发前缀，复读提示词、夹带【】标签或长度异常的视为无效。 */
+    private String sanitizeModelOutput(String raw, String ruleAnswer) {
+        String cleaned = raw.replaceFirst("^\\s*【[^】]{0,12}】\\s*", "").trim();
+        if (cleaned.isEmpty() || cleaned.length() > 220 || cleaned.length() < 8) {
+            return null;
+        }
+        if (cleaned.contains("改写这句话") || cleaned.contains("【") || cleaned.equals(ruleAnswer)) {
+            return null;
+        }
+        return cleaned;
+    }
+
+    private List<String> failedCourseNames(Long studentId) {
+        return activeEnrollments(studentId).stream()
+                .filter(GradeCalculator::isFailed)
+                .map(e -> courseMapper.selectById(e.getCourseId()))
+                .filter(Objects::nonNull).map(Course::getName).toList();
     }
 
     private List<Enrollment> activeEnrollments(Long studentId) {

@@ -35,11 +35,12 @@
     credit: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
   };
 
-  function statCard(iconCls, icon, num, lbl) {
+  function statCard(iconCls, icon, num, lbl, trend) {
     return `
       <div class="card stat-card">
         <div class="ic ${iconCls}">${icon}</div>
         <div><div class="num">${num}</div><div class="lbl">${lbl}</div></div>
+        ${trend ? `<span class="fx-trend">${trend}</span>` : ''}
       </div>`;
   }
 
@@ -47,7 +48,7 @@
     disposeCharts();
     container.innerHTML = `
       <div class="page-header">
-        <div><h2>数据看板</h2><div class="desc">教务运行核心指标实时一览</div></div>
+        <div><h2>数据看板</h2><div class="desc">教务运行核心指标实时一览 · 2026-2027 第一学期</div></div>
       </div>
       <div class="stat-grid" id="statGrid">
         ${[1, 2, 3, 4].map(() => '<div class="card stat-card"><div class="skeleton" style="width:100%;height:44px"></div></div>').join('')}
@@ -81,10 +82,10 @@
         statCard(overview.warningCount ? 'c5' : 'c4', ICONS.warn, overview.warningCount, '预警学生（全校）');
     } else {
       cards =
-        statCard('c1', ICONS.students, overview.studentCount, '在校学生') +
-        statCard('c2', ICONS.course, overview.courseCount, '开设课程') +
-        statCard('c3', ICONS.enroll, overview.enrollmentCount, '选课人次') +
-        statCard(overview.warningCount ? 'c5' : 'c4', ICONS.warn, overview.warningCount, '学业预警');
+        statCard('c1', ICONS.students, overview.studentCount, '在校学生', '6 个班级') +
+        statCard('c2', ICONS.course, overview.courseCount, '开设课程', '本学期') +
+        statCard('c3', ICONS.enroll, overview.enrollmentCount, '选课人次', '实时统计') +
+        statCard(overview.warningCount ? 'c5' : 'c4', ICONS.warn, overview.warningCount, '学业预警', '需关注');
     }
     if (user.role !== 'STUDENT') {
       cards += statCard('c2', ICONS.gpa, overview.avgGpa, '全校平均 GPA');

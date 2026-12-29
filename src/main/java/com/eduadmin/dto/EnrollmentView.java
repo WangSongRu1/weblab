@@ -24,6 +24,7 @@ public class EnrollmentView {
     private String studentNo;
     private String courseName;
     private String courseCode;
+    private String category;
     private BigDecimal credits;
     private String teacherName;
 }

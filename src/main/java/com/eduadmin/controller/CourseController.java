@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 课程管理接口 [B1]
- * GET    /api/courses?page=&size=&keyword=   分页 + 模糊查询（含教师姓名、已选人数、剩余名额）
+ * GET    /api/courses?page=&size=&keyword=&category=   分页 + 模糊查询 + 分类过滤
  * POST   /api/courses                        新增
  * PUT    /api/courses/{id}                   修改
  * DELETE /api/courses/{id}                   删除（有选课或排课记录时拒绝）
@@ -34,8 +34,9 @@ public class CourseController {
     @GetMapping
     public Result<PageResult<Course>> page(@RequestParam(defaultValue = "1") long page,
                                            @RequestParam(defaultValue = "10") long size,
-                                           @RequestParam(required = false) String keyword) {
-        return Result.ok(courseService.page(page, size, keyword));
+                                           @RequestParam(required = false) String keyword,
+                                           @RequestParam(required = false) String category) {
+        return Result.ok(courseService.page(page, size, keyword, category));
     }
 
     @PostMapping

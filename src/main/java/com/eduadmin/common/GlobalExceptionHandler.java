@@ -9,6 +9,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理器：所有异常统一转成 Result{code, message, data}
@@ -48,6 +49,12 @@ public class GlobalExceptionHandler {
     })
     public Result<Object> handleBadRequest(Exception e) {
         return Result.fail(400, "参数错误");
+    }
+
+    /** 访问不存在的接口或静态资源，返回 404 而不是 500 */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Result<Object> handleNoResource(NoResourceFoundException e) {
+        return Result.fail(404, "接口或资源不存在：" + e.getResourcePath());
     }
 
     @ExceptionHandler(Exception.class)

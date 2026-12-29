@@ -42,7 +42,7 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
             SELECT e.id, e.student_id, e.course_id, e.semester, e.score,
                    e.enroll_time, e.status,
                    s.name AS student_name, s.student_no,
-                   c.name AS course_name, c.course_code, c.credits,
+                   c.name AS course_name, c.course_code, c.category, c.credits,
                    t.name AS teacher_name
             FROM enrollment e
             JOIN student s ON s.id = e.student_id
@@ -51,6 +51,7 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
             <where>
                 <if test="studentId != null">AND e.student_id = #{studentId}</if>
                 <if test="courseId != null">AND e.course_id = #{courseId}</if>
+                <if test="status != null and status != ''">AND e.status = #{status}</if>
                 <if test="keyword != null and keyword != ''">
                     AND (
                         s.name LIKE CONCAT('%', #{keyword}, '%')
@@ -67,6 +68,7 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
     List<EnrollmentView> selectViews(@Param("studentId") Long studentId,
                                      @Param("courseId") Long courseId,
                                      @Param("keyword") String keyword,
+                                     @Param("status") String status,
                                      @Param("offset") int offset,
                                      @Param("size") int size);
 
@@ -79,6 +81,7 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
             <where>
                 <if test="studentId != null">AND e.student_id = #{studentId}</if>
                 <if test="courseId != null">AND e.course_id = #{courseId}</if>
+                <if test="status != null and status != ''">AND e.status = #{status}</if>
                 <if test="keyword != null and keyword != ''">
                     AND (
                         s.name LIKE CONCAT('%', #{keyword}, '%')
@@ -92,13 +95,14 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
             """)
     long countViews(@Param("studentId") Long studentId,
                     @Param("courseId") Long courseId,
-                    @Param("keyword") String keyword);
+                    @Param("keyword") String keyword,
+                    @Param("status") String status);
 
     @Select("""
             SELECT e.id, e.student_id, e.course_id, e.semester, e.score,
                    e.enroll_time, e.status,
                    s.name AS student_name, s.student_no,
-                   c.name AS course_name, c.course_code, c.credits,
+                   c.name AS course_name, c.course_code, c.category, c.credits,
                    t.name AS teacher_name
             FROM enrollment e
             JOIN student s ON s.id = e.student_id

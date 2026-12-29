@@ -221,6 +221,15 @@ class B2IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.list[0].status").value("WITHDRAWN"));
+        mockMvc.perform(get("/api/enrollments").param("studentId", "4").param("status", "NORMAL")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get("/api/enrollments").param("studentId", "4").param("status", "WITHDRAWN")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].status").value("WITHDRAWN"));
         assertThat(findCourseInB1List(admin, 5L).path("enrolled").asLong()).isEqualTo(1L);
         mockMvc.perform(post("/api/enrollments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04)

@@ -1,0 +1,12 @@
+# 构建上下文排除：镜像内只需要 pom.xml + src，其余由 .dockerignore 过滤
+target/
+.m2/
+.idea/
+.vscode/
+*.iml
+*.log
+*.tmp
+docs/
+demo/
+*.md
+!README.md

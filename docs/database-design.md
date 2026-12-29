@@ -64,13 +64,14 @@ erDiagram
 
 ### 3.5 `course` 课程
 
-核心字段：`id`、`course_code`、`name`、`teacher_id`、`credits`、`hours`、`capacity`、`semester`、`status`。
+核心字段：`id`、`course_code`、`name`、`teacher_id`、`credits`、`hours`、`capacity`、`semester`、`status`、`category`。
 
 约束：
 
 - 课程代码唯一；
 - 学分 `0~20`，学时非负，容量大于 0；
 - 状态为 `OPEN` 或 `CLOSED`；
+- 分类为 `通识必修`、`学科基础`、`专业核心`、`专业选修`、`实践环节` 之一（对应培养方案五大模块）；
 - 学期示例：`2026-2027-1`。
 
 ### 3.6 `enrollment` 选课与成绩
@@ -111,6 +112,14 @@ erDiagram
 
 当前推荐接口每次生成结果都会写记录，便于后续统计推荐曝光、点击和选课转化。
 
+### 3.9 `curriculum_plan` 培养方案模块
+
+核心字段：`id`、`category`、`required_credits`、`min_courses`、`is_required`、`description`、`sort_order`。
+
+约束：`category` 唯一且与 `course.category` 对应；`required_credits >= 0`。
+
+演示数据五大模块合计 160 学分：通识必修 38、学科基础 36、专业核心 40、专业选修 30、实践环节 16。学生按培养方案选课时，系统按模块计算已修（及格）学分、在读已选学分、缺口学分与完成率，并给出该模块下未选且有余额的候选课程。
+
 ## 4. 索引设计
 
 | 表 | 索引 | 目的 |
@@ -118,7 +127,7 @@ erDiagram
 | user | `uk_user_username` | 登录查询 |
 | teacher | `uk_teacher_no`、`uk_teacher_user_id` | 工号与账号关联 |
 | student | `uk_student_no`、`idx_student_class_grade` | 学号、班级年级查询 |
-| course | `idx_course_teacher_semester_status`、`idx_course_semester_status` | 教师课程与学期筛选 |
+| course | `idx_course_teacher_semester_status`、`idx_course_semester_status`、`idx_course_category` | 教师课程、学期与分类筛选 |
 | enrollment | `uk_enrollment_student_course` | 防重复选课 |
 | enrollment | `idx_enrollment_course_semester_status` | 容量统计 |
 | enrollment | `idx_enrollment_student_semester_status` | 学生课表与学分统计 |

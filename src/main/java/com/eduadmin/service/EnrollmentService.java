@@ -49,7 +49,7 @@ public class EnrollmentService {
      */
     @Transactional(readOnly = true)
     public PageResult<EnrollmentView> page(Long studentId, Long courseId, String keyword,
-                                           int page, int size, CurrentUser user) {
+                                           String status, int page, int size, CurrentUser user) {
         int safePage = Math.max(1, page);
         int safeSize = Math.max(1, Math.min(100, size));
         Long scopedStudentId = studentId;
@@ -83,13 +83,21 @@ public class EnrollmentService {
         if (kw != null && kw.isEmpty()) {
             kw = null;
         }
-        long total = enrollmentMapper.countViews(scopedStudentId, scopedCourseId, kw);
+        String scopedStatus = status == null ? null : status.trim().toUpperCase();
+        if (scopedStatus != null && !scopedStatus.isEmpty()
+                && !"NORMAL".equals(scopedStatus) && !"WITHDRAWN".equals(scopedStatus)) {
+            throw new ApiException(400, "选课状态仅支持 NORMAL 或 WITHDRAWN");
+        }
+        if (scopedStatus != null && scopedStatus.isEmpty()) {
+            scopedStatus = null;
+        }
+        long total = enrollmentMapper.countViews(scopedStudentId, scopedCourseId, kw, scopedStatus);
         if (total == 0) {
             return pageResult(List.of(), 0, safePage, safeSize);
         }
         int offset = (safePage - 1) * safeSize;
         List<EnrollmentView> list = enrollmentMapper.selectViews(
-                scopedStudentId, scopedCourseId, kw, offset, safeSize);
+                scopedStudentId, scopedCourseId, kw, scopedStatus, offset, safeSize);
         return pageResult(list, total, safePage, safeSize);
     }
 

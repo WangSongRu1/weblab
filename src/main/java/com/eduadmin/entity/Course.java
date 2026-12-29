@@ -48,6 +48,10 @@ public class Course {
     /** OPEN 开设中 / CLOSED 已停开 */
     private String status;
 
+    /** 课程分类（培养方案模块）：通识必修 / 学科基础 / 专业核心 / 专业选修 / 实践环节 */
+    @Pattern(regexp = "通识必修|学科基础|专业核心|专业选修|实践环节", message = "课程分类无效")
+    private String category;
+
     /** 列表展示字段：任课教师姓名（来自 teacher 联表） */
     @TableField(exist = false)
     private String teacherName;

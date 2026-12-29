@@ -6,7 +6,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 拦截器注册 [B1]：除登录接口外，所有 /api/** 均需携带有效 JWT
+ * 拦截器注册 [B1]：除登录、健康检查与接口文档外，所有 /api/** 均需携带有效 JWT
  */
 @Configuration
 @RequiredArgsConstructor
@@ -18,6 +18,7 @@ public class InterceptorConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/auth/login");
+                .excludePathPatterns("/api/auth/login", "/api/health",
+                        "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
     }
 }

@@ -1,0 +1,56 @@
+# ============================================================
+# EduAdmin 智慧教务管理系统 · 一键启动（MySQL 8 + 应用）
+# 用法：
+#   docker compose up -d --build      # 首次构建并启动
+#   docker compose logs -f app        # 查看应用日志
+#   docker compose down               # 停止（保留数据卷）
+#   docker compose down -v            # 停止并清空数据库（下次启动重新初始化演示数据）
+# 启动后访问 http://localhost:8080
+# ============================================================
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: eduadmin-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: eduadmin
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      # 首次启动（数据卷为空）时按文件名顺序执行：先建表，再灌演示数据
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+      - eduadmin-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p123456"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    container_name: eduadmin-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_USERNAME: root
+      DB_PASSWORD: "123456"
+      # 本地大模型（Ollama 跑在宿主机上时用 host.docker.internal 访问）
+      AI_ENABLED: "true"
+      OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+      OLLAMA_MODEL: "qwen2.5:0.5b"
+      JWT_SECRET: "eduadmin-docker-demo-jwt-secret-key-please-change-in-production-2026"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  eduadmin-mysql-data:

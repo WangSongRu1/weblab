@@ -267,6 +267,10 @@
     columns: [
       { key: 'courseCode', label: '课程代码' },
       { key: 'name', label: '课程名称' },
+      { key: 'category', label: '课程分类', render: r => {
+        const map = { '通识必修': 'badge-brand', '学科基础': 'badge-info', '专业核心': 'badge-success', '专业选修': 'badge-warning', '实践环节': 'badge-danger' };
+        return `<span class="badge ${map[r.category] || 'badge-gray'}">${r.category || '未分类'}</span>`;
+      } },
       { key: 'teacherName', label: '任课教师' },
       { key: 'credits', label: '学分' },
       { key: 'hours', label: '课时' },
@@ -281,6 +285,8 @@
       { name: 'credits', label: '学分', type: 'number', required: true, step: '0.5' },
       { name: 'hours', label: '课时', type: 'number', required: true },
       { name: 'capacity', label: '容量', type: 'number', required: true },
+      { name: 'category', label: '课程分类', type: 'select', required: true, default: '专业选修',
+        options: ['通识必修', '学科基础', '专业核心', '专业选修', '实践环节'].map(x => ({ value: x, label: x })) },
       { name: 'semester', label: '开课学期', type: 'select', required: true, default: '2026-2027-1',
         options: [{ value: '2026-2027-1', label: '2026-2027 第一学期' }, { value: '2026-2027-2', label: '2026-2027 第二学期' }] },
       { name: 'status', label: '开设状态', type: 'select', required: true, default: 'OPEN',

@@ -25,11 +25,16 @@ public interface CourseMapper extends BaseMapper<Course> {
                  OR t.name LIKE CONCAT('%', #{keyword}, '%')
                  OR c.semester LIKE CONCAT('%', #{keyword}, '%'))
               </if>
+              <if test="category != null and category != ''">
+                AND c.category = #{category}
+              </if>
             </where>
             ORDER BY c.id
             </script>
             """)
-    IPage<Course> selectPageVO(Page<Course> page, @Param("keyword") String keyword);
+    IPage<Course> selectPageVO(Page<Course> page,
+                               @Param("keyword") String keyword,
+                               @Param("category") String category);
 
     /** 单条详情（带教师姓名、已选人数、剩余名额） */
     @Select("""

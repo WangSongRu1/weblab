@@ -32,10 +32,11 @@ public class EnrollmentController {
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         return Result.ok(enrollmentService.page(
-                studentId, courseId, keyword, page, size, UserContext.require()));
+                studentId, courseId, keyword, status, page, size, UserContext.require()));
     }
 
     @PostMapping

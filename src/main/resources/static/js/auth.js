@@ -141,6 +141,53 @@
     const initial = (user.realName || user.username || '·').slice(0, 1);
     chip.querySelector('.avatar').textContent = initial;
     document.getElementById('logoutBtn').addEventListener('click', () => API.logout());
+    const pwdBtn = document.getElementById('pwdBtn');
+    if (pwdBtn) pwdBtn.addEventListener('click', openPasswordModal);
+  }
+
+  /* 修改密码弹窗：前端先做一次强度校验，后端会再次校验原密码与复杂度 */
+  function openPasswordModal() {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `
+      <div class="modal" style="max-width:420px">
+        <div class="modal-head"><h3>修改密码</h3><button class="modal-close" data-close>✕</button></div>
+        <div class="modal-body"><form id="pwdForm" autocomplete="off"><div class="form-grid">
+          <div class="form-item span-2"><label><span class="req">*</span>当前密码</label>
+            <input type="password" class="form-control" name="oldPassword" required autocomplete="current-password"></div>
+          <div class="form-item span-2"><label><span class="req">*</span>新密码</label>
+            <input type="password" class="form-control" name="newPassword" required minlength="8" placeholder="至少 8 位，同时包含字母和数字" autocomplete="new-password"></div>
+          <div class="form-item span-2"><label><span class="req">*</span>确认新密码</label>
+            <input type="password" class="form-control" name="confirmPassword" required autocomplete="new-password"></div>
+        </div></form></div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-close>取消</button>
+          <button class="btn btn-primary" id="pwdSave">确认修改</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.addEventListener('click', e => {
+      if (e.target === mask || e.target.closest('[data-close]')) close();
+    });
+    mask.querySelector('#pwdSave').addEventListener('click', async () => {
+      const form = mask.querySelector('#pwdForm');
+      const oldPassword = form.oldPassword.value.trim();
+      const newPassword = form.newPassword.value;
+      const confirmPassword = form.confirmPassword.value;
+      if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(newPassword)) {
+        API.toast('新密码至少 8 位，且同时包含字母和数字', 'error');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        API.toast('两次输入的新密码不一致', 'error');
+        return;
+      }
+      try {
+        await API.post('/auth/password', { oldPassword, newPassword });
+        close();
+      } catch (e) { /* 错误已由 API 层 Toast 提示 */ }
+    });
   }
 
   function route() {

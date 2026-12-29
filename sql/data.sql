@@ -2,7 +2,7 @@
 -- EduAdmin 智慧教务管理系统 · 演示数据（一键重置）
 -- 维护人：B1
 -- 执行方式：mysql -u root -p < sql/data.sql（需先执行 sql/schema.sql）
--- 数据规模：1 管理员 + 16 教师 + 60 学生 + 6 班级 + 40 课程
+-- 数据规模：1 管理员 + 16 教师 + 60 学生 + 6 班级 + 40 课程 + 5 个培养方案模块
 --           + 300 条选课记录（含 2 条退选）+ 57 条排课 + 6 条推荐记录
 --           排课中刻意保留 1 条教师时间冲突，便于演示冲突检测
 -- 演示账号：admin / admin123，teacher01 / 123456，student01 / 123456
@@ -13,6 +13,7 @@ USE eduadmin;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+TRUNCATE TABLE curriculum_plan;
 TRUNCATE TABLE recommendation_log;
 TRUNCATE TABLE schedule;
 TRUNCATE TABLE enrollment;
@@ -235,6 +236,21 @@ INSERT INTO course (id, course_code, name, teacher_id, credits, hours, capacity,
 (38, 'GE102', '马克思主义基本原理', 16, 3, 48, 60, '2026-2027-1', 'OPEN'),
 (39, 'GE103', '毛泽东思想和中国特色社会主义理论体系概论', 16, 3, 48, 60, '2026-2027-1', 'OPEN'),
 (40, 'GE104', '大学生心理健康教育', 5, 2, 32, 60, '2026-2027-1', 'OPEN');
+
+-- 5.1 课程分类（对应培养方案五大模块）
+UPDATE course SET category = '通识必修' WHERE id IN (12, 13, 14, 36, 37, 38, 39, 40);
+UPDATE course SET category = '学科基础' WHERE id IN (2, 3, 4, 10, 11, 16, 33, 34);
+UPDATE course SET category = '专业核心' WHERE id IN (1, 5, 7, 19, 20, 21, 25);
+UPDATE course SET category = '实践环节' WHERE id IN (6, 17, 18, 26, 27);
+UPDATE course SET category = '专业选修' WHERE id IN (8, 9, 15, 22, 23, 24, 28, 29, 30, 31, 32, 35);
+
+-- 5.2 培养方案模块要求（五大模块合计 160 学分）
+INSERT INTO curriculum_plan (id, category, required_credits, min_courses, is_required, description, sort_order) VALUES
+(1, '通识必修', 38, 8, 1, '思政、外语、体育与人文素养类必修课程', 1),
+(2, '学科基础', 36, 8, 1, '数理基础与计算机系统基础课程', 2),
+(3, '专业核心', 40, 7, 1, '计算机与人工智能专业主干核心课程', 3),
+(4, '专业选修', 30, 6, 0, '按方向自主选修，拓展专业宽度与深度', 4),
+(5, '实践环节', 16, 4, 1, '程序设计与工程实训类实践课程', 5);
 
 -- 6. 选课与成绩（学生 1 成绩良好；学生 2、3 多门不及格用于学业预警演示）
 INSERT INTO enrollment (id, student_id, course_id, semester, score, enroll_time, status) VALUES

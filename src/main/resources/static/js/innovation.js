@@ -104,8 +104,12 @@
       const res = await API.post('/innovation/advice', { question, studentId });
       thinking.querySelector('.bubble').textContent = res.answer;
       log().scrollTop = log().scrollHeight;
+      const tip = document.getElementById('degradeTip');
       if (res.degraded) {
-        document.getElementById('degradeTip').textContent = '当前由离线规则引擎生成建议；接入大模型后回答将更个性化。';
+        tip.textContent = '当前由离线规则引擎生成建议（未连接本地模型）；启动 Ollama 后会自动切换为本地 Qwen2.5-0.5B。';
+      } else {
+        tip.textContent = '由本地模型 ' + (res.engine || '').replace('OLLAMA:', '')
+          + ' 生成，上下文为你的真实 GPA、学分、选课与推荐数据（完全离线，无需 API Key）。';
       }
     } catch (e) {
       thinking.querySelector('.bubble').textContent = '服务暂不可用，请稍后再试。';

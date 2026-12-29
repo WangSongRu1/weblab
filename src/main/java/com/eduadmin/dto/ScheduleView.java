@@ -19,6 +19,7 @@ public class ScheduleView {
     private String classroom;
     private String courseName;
     private String courseCode;
+    private String category;
     private BigDecimal credits;
     private Long teacherId;
     private String teacherName;

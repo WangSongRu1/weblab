@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: eduadmin
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/eduadmin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
@@ -29,9 +34,19 @@ eduadmin:
     # Token 有效期（毫秒），默认 24 小时
     expiration: 86400000
   current-semester: ${CURRENT_SEMESTER:2026-2027-1}
+  # 本地大模型（Ollama）配置：创新模块的学业助手优先调用，不可用时自动回退离线规则引擎
+  ai:
+    enabled: ${AI_ENABLED:true}
+    base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model: ${OLLAMA_MODEL:qwen2.5:0.5b}
+    timeout-seconds: ${OLLAMA_TIMEOUT_SECONDS:25}
   account:
     # 新增学生/教师时自动创建同名登录账号；首次登录后应立即修改密码。
     default-password: ${DEFAULT_ACCOUNT_PASSWORD:123456}
+  security:
+    # 连续登录失败达到阈值后锁定账号（分钟）
+    login-max-failures: ${LOGIN_MAX_FAILURES:5}
+    login-lock-minutes: ${LOGIN_LOCK_MINUTES:5}
 
 logging:
   level:

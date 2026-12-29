@@ -15,8 +15,15 @@ INSERT INTO student (id, user_id, student_no, name, gender, class_id, major, gra
 (1, 1002, 'S2024001', '李明轩', '男', 1, '计算机科学与技术', '2024', '13810000000'),
 (2, 1003, 'S2024002', '王雨桐', '女', 1, '计算机科学与技术', '2024', '13810000137');
 
-INSERT INTO course (id, course_code, name, teacher_id, credits, hours, capacity, semester, status) VALUES
-(1, 'CS101', '数据结构', 1, 4.0, 64, 60, '2026-2027-1', 'OPEN');
+INSERT INTO course (id, course_code, name, teacher_id, credits, hours, capacity, semester, status, category) VALUES
+(1, 'CS101', '数据结构', 1, 4.0, 64, 60, '2026-2027-1', 'OPEN', '专业核心');
+
+INSERT INTO curriculum_plan (id, category, required_credits, min_courses, is_required, description, sort_order) VALUES
+(1, '通识必修', 38, 8, 1, '思政、外语、体育与人文素养类必修课程', 1),
+(2, '学科基础', 36, 8, 1, '数理基础与计算机系统基础课程', 2),
+(3, '专业核心', 40, 7, 1, '计算机与人工智能专业主干核心课程', 3),
+(4, '专业选修', 30, 6, 0, '按方向自主选修，拓展专业宽度与深度', 4),
+(5, '实践环节', 16, 4, 1, '程序设计与工程实训类实践课程', 5);
 
 INSERT INTO enrollment (id, student_id, course_id, semester, score, enroll_time, status) VALUES
 (1, 1, 1, '2026-2027-1', 88, '2026-09-05 10:01', 'NORMAL');

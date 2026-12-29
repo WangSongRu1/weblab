@@ -5,7 +5,7 @@ import com.eduadmin.entity.Course;
 
 public interface CourseService {
 
-    PageResult<Course> page(long page, long size, String keyword);
+    PageResult<Course> page(long page, long size, String keyword, String category);
 
     Course create(Course course);
 

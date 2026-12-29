@@ -63,6 +63,36 @@
     }, 2600);
   }
 
+  /* ---------------- Token 滑动续期 ---------------- */
+  // Token 剩余不足 15 分钟时，自动调用 /api/auth/refresh 换取新 Token，避免长时间演示中途掉线
+  const REFRESH_AHEAD_MS = 15 * 60 * 1000;
+  let refreshing = null;
+
+  function tokenExpireAt(token) {
+    try {
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const json = JSON.parse(atob(payload));
+      return json.exp ? json.exp * 1000 : 0;
+    } catch (e) { return 0; }
+  }
+
+  function refreshIfNeeded() {
+    const token = getToken();
+    if (!token) return Promise.resolve();
+    const exp = tokenExpireAt(token);
+    if (!exp || exp - Date.now() > REFRESH_AHEAD_MS) return Promise.resolve();
+    if (refreshing) return refreshing;
+    refreshing = fetch(config.BASE_URL + '/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    })
+      .then(r => r.json())
+      .then(json => { if (json.code === 200 && json.data && json.data.token) setSession(json.data.token, getUser() || {}); })
+      .catch(() => {})
+      .then(() => { refreshing = null; });
+    return refreshing;
+  }
+
   /* ---------------- 请求 ---------------- */
   function buildQuery(params) {
     if (!params) return '';
@@ -82,6 +112,8 @@
       });
       return handleResult(method, path, res);
     }
+
+    if (!/^\/auth\/(login|refresh)/.test(path)) await refreshIfNeeded();
 
     const headers = { 'Content-Type': 'application/json' };
     const token = getToken();
