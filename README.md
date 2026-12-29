@@ -7,8 +7,8 @@
 | 层 | 技术 |
 | --- | --- |
 | 前端 | HTML5 + CSS3 + 原生 JavaScript（ES6+）、ECharts |
-| 后端 | Java 8/17、Spring Boot 2.7/3.x、Spring MVC、MyBatis-Plus、JWT、Maven |
-| 数据库 | MySQL 8.0 |
+| 后端 | Java 17、Spring Boot 3.5、Spring MVC、MyBatis-Plus 3.5、JWT（jjwt）、BCrypt、Maven |
+| 数据库 | MySQL 8.0+（当前在 MySQL 8.4 验证通过） |
 | 部署 | 前端静态资源置于 `src/main/resources/static/`，与后端同源单服务启动，无需处理跨域 |
 
 ## 团队分工（5 人）
@@ -26,9 +26,9 @@
 
 ## 环境要求
 
-- JDK 8 或 17（与 Spring Boot 版本对应）
+- JDK 17 及以上（当前使用 JDK 21 验证）
 - Maven 3.6+
-- MySQL 8.0
+- MySQL 8.0+（当前使用 MySQL 8.4.9 验证）
 - 浏览器：Chrome / Edge 最新版
 
 ## 快速启动
@@ -40,22 +40,25 @@ mysql -u root -p < sql/schema.sql
 mysql -u root -p < sql/data.sql
 ```
 
-- `schema.sql`：建库建表（`user`、`student`、`teacher`、`class_info`、`course`、`enrollment`、`schedule`，可选 `recommendation_log`），由 B1 唯一维护。
-- `data.sql`：演示数据（当前版本由前端 `mock.js` 提供：60 名学生、16 名教师、40 门课程、6 个班级，含 1 条排课冲突与 2 名预警学生；数据确定性生成，刷新不变）。后端落地后由 B1 同步为等价 SQL。
+- `schema.sql`：建库建表（`user`、`teacher`、`class_info`、`student`、`course`、`enrollment`、`schedule`、`recommendation_log`），由 B1 唯一维护。
+- `data.sql`：演示数据（与前端 `mock.js` 完全一致的确定性数据：1 管理员 + 16 教师 + 6 班级 + 60 学生 + 40 课程 + 300 条选课 + 57 条排课，含 1 条教师冲突与 2 名预警学生）；脚本开头会清空全部表，可反复执行实现一键重置。
+
+> Windows 下若 `mysql` 客户端因中文路径报 `Failed to open file`，可先把 `sql/` 复制到英文路径再 `source`，或改用 cmd 的 `<` 重定向执行。
 
 ### 2. 配置数据库连接
 
-编辑 `src/main/resources/application.yml`：
+`src/main/resources/application.yml` 默认连接 `localhost:3306/eduadmin`，账号密码默认 `root/root`，可用环境变量 `DB_USERNAME` / `DB_PASSWORD` 覆盖：
 
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/eduadmin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    password: 你的MySQL密码
+    url: jdbc:mysql://localhost:3306/eduadmin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
 ```
 
-> AI 功能若调用大模型 API，密钥只在此处或环境变量中配置，**不得写入前端代码或提交到 Git**；网络不可用时自动降级为本地规则建议。
+- JWT：`eduadmin.jwt.secret`（可用环境变量 `JWT_SECRET` 覆盖）、`eduadmin.jwt.expiration`（默认 24 小时）。
+- AI 功能若调用大模型 API，密钥只在此处或环境变量中配置，**不得写入前端代码或提交到 Git**；网络不可用时自动降级为本地规则建议。
 
 ### 3. 启动服务
 
@@ -64,7 +67,15 @@ mvn clean package -DskipTests
 java -jar target/eduadmin-0.0.1-SNAPSHOT.jar
 ```
 
-浏览器访问：`http://localhost:8080`
+浏览器访问：`http://localhost:8080`（前端静态资源位于 `src/main/resources/static/`，由 Spring Boot 同源提供）。
+
+### 4. 运行测试
+
+```bash
+mvn test
+```
+
+集成测试使用 H2 内存库（MySQL 兼容模式），不依赖本机 MySQL，覆盖登录/鉴权（401/403）与四类基础数据的增删改查、分页搜索、唯一性校验与删除保护。
 
 ## 演示账号
 
@@ -74,7 +85,7 @@ java -jar target/eduadmin-0.0.1-SNAPSHOT.jar
 | 教师 | `teacher01` | `123456` | 查看课表、录入与修改成绩、查看预警名单 |
 | 学生 | `student01` | `123456` | 选课/退选、查看课表与成绩、智能推荐与学业画像 |
 
-> 密码在数据库中以 BCrypt 哈希存储；若初始化脚本未提供上述账号，请由 B1 在 `data.sql` 中补齐。
+> 密码在数据库中以 BCrypt 哈希存储，`data.sql` 已内置上述三个演示账号及全部师生账号（`teacher01`~`teacher16`、`student01`~`student60`，口令均为 `123456`）。
 
 ## 功能清单
 
@@ -89,6 +100,12 @@ java -jar target/eduadmin-0.0.1-SNAPSHOT.jar
 
 主要接口分组：`/api/auth`、`/api/students`、`/api/teachers`、`/api/classes`、`/api/courses`、`/api/enrollments`、`/api/schedule`、`/api/stats`、`/api/innovation`。详细请求与响应示例见 `docs/api.md`。
 
+**当前后端进度**：
+
+- 已实现（B1）：`/api/auth`（登录、当前用户）、`/api/students`、`/api/teachers`、`/api/classes`、`/api/courses`（分页 + 模糊查询 + 新增/修改/删除，写操作仅管理员），含统一返回体、全局异常处理、JWT 登录拦截与 `@RequireRole` 角色校验。
+- 待实现：`/api/enrollments`、`/api/schedule`、`/api/stats`、`/api/students/warnings`（B2），`/api/innovation/*`（I）。
+- 前端 `src/main/resources/static/js/api.js` 目前仍为 `USE_MOCK: true`；待 B2/I 接口全部就绪后再统一切换为 `false`（切换方式见 `docs/frontend-guide.md`）。
+
 ## 常见问题
 
 | 问题 | 处理 |
@@ -98,3 +115,4 @@ java -jar target/eduadmin-0.0.1-SNAPSHOT.jar
 | 登录提示 401 | 检查 Token 是否过期或账号密码是否与 `data.sql` 一致 |
 | 大模型建议不可用 | 属预期降级行为，本地规则推荐仍可正常演示；检查网络及后端密钥配置 |
 | 演示数据被评委改乱 | 重新执行 `sql/data.sql` 一键恢复初始状态 |
+| `mysql` 执行脚本报 `Failed to open file` | 中文路径导致，把脚本复制到英文路径再执行，或改用 cmd 的 `<` 重定向 |

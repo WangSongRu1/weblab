@@ -95,6 +95,8 @@ const config = { BASE_URL: '', USE_MOCK: true };
 - 后端新增接口后，请同步在 `mock.js` 按现有 `route(method, pattern, handler)` 格式补 Mock 处理器，保持演示可用。
 - mock.js 的演示数据：60 名学生 / 16 教师 / 40 课程 / 6 班级，含 1 条教师时间冲突（数据结构 vs 体育，王建国 周一 1-2 节）与 2 名预警学生（student02、student03）；数据确定性生成，刷新后统计保持一致。
 
+> **联调进度（B1 更新）**：`/api/auth`、`/api/students`、`/api/teachers`、`/api/classes`、`/api/courses` 后端接口已实现并通过测试（代码见 `src/main/java/com/eduadmin`，库表与演示数据见 `sql/schema.sql`、`sql/data.sql`）；`/api/enrollments`、`/api/schedule`、`/api/stats`、`/api/students/warnings`（B2）与 `/api/innovation/*`（I）尚未实现。因此 `USE_MOCK` 暂保持 `true`，待全部接口就绪后再整体切换为 `false`。
+
 ## 七、演示账号（Mock 环境）
 
 | 角色 | 账号 | 口令 |
