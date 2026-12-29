@@ -2,6 +2,9 @@ package com.eduadmin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.eduadmin.entity.User;
+import com.eduadmin.mapper.UserMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +34,9 @@ class AuthAndCrudIntegrationTest {
 
     @Autowired
     private ObjectMapper mapper;
+
+    @Autowired
+    private UserMapper userMapper;
 
     private JsonNode json(ResponseEntity<String> response) throws Exception {
         return mapper.readTree(response.getBody());
@@ -143,8 +149,19 @@ class AuthAndCrudIntegrationTest {
         assertThat(updated.path("code").asInt()).isEqualTo(200);
         assertThat(updated.path("data").path("name").asText()).isEqualTo("测试学生改");
 
-        // 删除（无选课记录）-> 成功
+        // 新增学生自动创建账号；禁用后旧 Token 立即失效
+        String newStudentToken = login("S2024900", "123456");
+        User account = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, "S2024900"));
+        account.setStatus("DISABLED");
+        userMapper.updateById(account);
+        JsonNode disabledMe = get("/api/auth/me", newStudentToken);
+        assertThat(disabledMe.path("code").asInt()).isEqualTo(401);
+        account.setStatus("ACTIVE");
+        userMapper.updateById(account);
+
+        // 删除（无选课记录）-> 成功，账号同步删除
         JsonNode deleted = send(HttpMethod.DELETE, "/api/students/" + newId, admin, null);
+        assertThat(userMapper.selectById(account.getId())).isNull();
         assertThat(deleted.path("code").asInt()).isEqualTo(200);
         assertThat(deleted.path("message").asText()).isEqualTo("删除成功");
 

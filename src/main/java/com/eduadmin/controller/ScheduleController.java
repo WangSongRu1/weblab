@@ -50,8 +50,8 @@ public class ScheduleController {
 
     @PostMapping("/auto")
     @RequireRole("ADMIN")
-    public Result<AutoScheduleResult> auto() {
-        AutoScheduleResult result = scheduleService.auto(UserContext.require());
+    public Result<AutoScheduleResult> auto(@RequestParam(defaultValue = "false") boolean clear) {
+        AutoScheduleResult result = scheduleService.auto(UserContext.require(), clear);
         String message = result.getAssigned().isEmpty() && result.getFailed().isEmpty()
                 ? "所有课程均已有课表"
                 : "自动排课完成：成功 " + result.getAssigned().size()

@@ -15,12 +15,14 @@ CREATE TABLE `user` (
   role          VARCHAR(20)  NOT NULL,
   real_name     VARCHAR(50)  NOT NULL,
   status        VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
-  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_user_role CHECK (role IN ('ADMIN', 'TEACHER', 'STUDENT')),
+  CONSTRAINT chk_user_status CHECK (status IN ('ACTIVE', 'DISABLED'))
 );
 
 CREATE TABLE teacher (
   id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  user_id     BIGINT       NULL,
+  user_id     BIGINT       NULL UNIQUE,
   teacher_no  VARCHAR(20)  NOT NULL UNIQUE,
   name        VARCHAR(50)  NOT NULL,
   title       VARCHAR(20)  NULL,
@@ -44,7 +46,8 @@ CREATE TABLE student (
   class_id    BIGINT       NULL,
   major       VARCHAR(100) NULL,
   grade       VARCHAR(20)  NULL,
-  phone       VARCHAR(20)  NULL
+  phone       VARCHAR(20)  NULL,
+  CONSTRAINT chk_student_gender CHECK (gender IS NULL OR gender IN ('男', '女', '其他'))
 );
 
 CREATE TABLE course (
@@ -55,8 +58,12 @@ CREATE TABLE course (
   credits     DECIMAL(3, 1) NOT NULL DEFAULT 0,
   hours       INT           NOT NULL DEFAULT 0,
   capacity    INT           NOT NULL DEFAULT 0,
-  semester    VARCHAR(20)   NULL,
-  status      VARCHAR(20)   NOT NULL DEFAULT 'OPEN'
+  semester    VARCHAR(20)   NOT NULL DEFAULT '2026-2027-1',
+  status      VARCHAR(20)   NOT NULL DEFAULT 'OPEN',
+  CONSTRAINT chk_course_credits CHECK (credits >= 0 AND credits <= 20),
+  CONSTRAINT chk_course_hours CHECK (hours >= 0),
+  CONSTRAINT chk_course_capacity CHECK (capacity > 0),
+  CONSTRAINT chk_course_status CHECK (status IN ('OPEN', 'CLOSED'))
 );
 
 CREATE TABLE enrollment (
@@ -66,7 +73,9 @@ CREATE TABLE enrollment (
   semester    VARCHAR(20)   NOT NULL DEFAULT '2026-2027-1',
   score       DECIMAL(5, 2) NULL,
   enroll_time TIMESTAMP     NULL,
-  status      VARCHAR(20)   NOT NULL DEFAULT 'NORMAL'
+  status      VARCHAR(20)   NOT NULL DEFAULT 'NORMAL',
+  CONSTRAINT chk_enrollment_score CHECK (score IS NULL OR (score >= 0 AND score <= 100)),
+  CONSTRAINT chk_enrollment_status CHECK (status IN ('NORMAL', 'WITHDRAWN'))
 );
 
 CREATE TABLE schedule (
@@ -75,14 +84,22 @@ CREATE TABLE schedule (
   weekday       TINYINT     NOT NULL,
   start_section TINYINT     NOT NULL,
   end_section   TINYINT     NOT NULL,
-  week_range    VARCHAR(20) NOT NULL DEFAULT '1-16',
-  classroom     VARCHAR(50) NULL
+  week_range    VARCHAR(60) NOT NULL DEFAULT '1-16',
+  classroom     VARCHAR(50) NULL,
+  CONSTRAINT chk_schedule_weekday CHECK (weekday BETWEEN 1 AND 7),
+  CONSTRAINT chk_schedule_section CHECK (start_section BETWEEN 1 AND 12 AND end_section BETWEEN 1 AND 12),
+  CONSTRAINT chk_schedule_section_order CHECK (end_section >= start_section),
+  CONSTRAINT chk_schedule_week_range CHECK (CHAR_LENGTH(TRIM(week_range)) > 0)
 );
 
 CREATE TABLE recommendation_log (
-  id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  student_id BIGINT       NOT NULL,
-  course_id  BIGINT       NOT NULL,
-  reason     VARCHAR(500) NULL,
-  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  id             BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  student_id     BIGINT        NOT NULL,
+  course_id      BIGINT        NOT NULL,
+  algorithm_type VARCHAR(30)   NOT NULL DEFAULT 'RULE',
+  match_score    DECIMAL(5, 2) NOT NULL DEFAULT 0,
+  reason         VARCHAR(500)  NULL,
+  created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_recommendation_algorithm CHECK (algorithm_type IN ('RULE', 'LLM')),
+  CONSTRAINT chk_recommendation_score CHECK (match_score >= 0 AND match_score <= 100)
 );

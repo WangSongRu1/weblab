@@ -24,6 +24,7 @@ public interface ScheduleMapper extends BaseMapper<Schedule> {
                     AND EXISTS (
                         SELECT 1 FROM enrollment e
                         WHERE e.student_id = #{studentId} AND e.course_id = sv.course_id
+                          AND e.status = 'NORMAL' AND e.semester = c.semester
                     )
                 </if>
                 <if test="teacherId != null">AND c.teacher_id = #{teacherId}</if>

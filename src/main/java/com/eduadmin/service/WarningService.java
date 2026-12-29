@@ -11,6 +11,7 @@ import com.eduadmin.mapper.CourseMapper;
 import com.eduadmin.mapper.EnrollmentMapper;
 import com.eduadmin.mapper.StudentMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +43,9 @@ public class WarningService {
     private final CourseMapper courseMapper;
     private final EnrollmentMapper enrollmentMapper;
 
+    @Value("${eduadmin.current-semester:2026-2027-1}")
+    private String currentSemester;
+
     @Transactional(readOnly = true)
     public List<WarningItem> listWarnings() {
         Map<Long, Course> courseById = new HashMap<>();
@@ -53,7 +57,10 @@ public class WarningService {
             classNames.put(classInfo.getId(), classInfo.getClassName());
         }
         Map<Long, List<Enrollment>> enrollmentByStudent = new HashMap<>();
-        for (Enrollment enrollment : enrollmentMapper.selectList(null)) {
+        for (Enrollment enrollment : enrollmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStatus, "NORMAL")
+                        .eq(Enrollment::getSemester, currentSemester))) {
             enrollmentByStudent.computeIfAbsent(enrollment.getStudentId(), k -> new ArrayList<>()).add(enrollment);
         }
 

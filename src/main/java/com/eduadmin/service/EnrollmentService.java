@@ -117,15 +117,18 @@ public class EnrollmentService {
             throw new ApiException(409, "课程「" + course.getName() + "」当前未开放选课");
         }
 
-        Long duplicate = enrollmentMapper.selectCount(Wrappers.<Enrollment>lambdaQuery()
+        Enrollment previous = enrollmentMapper.selectOne(Wrappers.<Enrollment>lambdaQuery()
                 .eq(Enrollment::getStudentId, studentId)
-                .eq(Enrollment::getCourseId, course.getId()));
-        if (duplicate != null && duplicate > 0) {
+                .eq(Enrollment::getCourseId, course.getId())
+                .orderByDesc(Enrollment::getId).last("LIMIT 1"));
+        if (previous != null && "NORMAL".equals(previous.getStatus())) {
             throw new ApiException(409, "已选过该课程，请勿重复选课");
         }
 
         Long enrolled = enrollmentMapper.selectCount(Wrappers.<Enrollment>lambdaQuery()
-                .eq(Enrollment::getCourseId, course.getId()));
+                .eq(Enrollment::getCourseId, course.getId())
+                .eq(Enrollment::getSemester, course.getSemester())
+                .eq(Enrollment::getStatus, "NORMAL"));
         int capacity = course.getCapacity() == null ? 0 : course.getCapacity();
         if (enrolled != null && enrolled >= capacity) {
             throw new ApiException(409, "课程「" + course.getName() + "」容量已满（" + capacity + " 人）");
@@ -134,25 +137,32 @@ public class EnrollmentService {
         assertNoTimeConflict(studentId, course);
 
         List<Enrollment> myEnrollments = enrollmentMapper.selectList(
-                Wrappers.<Enrollment>lambdaQuery().eq(Enrollment::getStudentId, studentId));
+                Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStudentId, studentId)
+                        .eq(Enrollment::getSemester, course.getSemester())
+                        .eq(Enrollment::getStatus, "NORMAL"));
         BigDecimal currentCredits = totalCredits(myEnrollments);
         BigDecimal targetCredits = course.getCredits() == null ? BigDecimal.ZERO : course.getCredits();
         if (maxCredits != null && currentCredits.add(targetCredits).compareTo(maxCredits) > 0) {
             throw new ApiException(409, "选课将超过学分上限（" + maxCredits.stripTrailingZeros().toPlainString() + " 学分）");
         }
 
-        Enrollment enrollment = new Enrollment();
+        Enrollment enrollment = previous == null ? new Enrollment() : previous;
         enrollment.setStudentId(studentId);
         enrollment.setCourseId(course.getId());
         enrollment.setSemester(course.getSemester());
         enrollment.setScore(null);
         enrollment.setEnrollTime(LocalDateTime.now().withNano(0));
         enrollment.setStatus("NORMAL");
-        try {
-            enrollmentMapper.insert(enrollment);
-        } catch (DuplicateKeyException ex) {
-            // 数据库唯一索引是最后一道并发保护。
-            throw new ApiException(409, "已选过该课程，请勿重复选课");
+        if (previous == null) {
+            try {
+                enrollmentMapper.insert(enrollment);
+            } catch (DuplicateKeyException ex) {
+                throw new ApiException(409, "已选过该课程，请勿重复选课");
+            }
+        } else {
+            // 复用退选记录，兼容现有唯一索引，同时保留选课历史。
+            enrollmentMapper.updateById(enrollment);
         }
         return enrollmentMapper.selectViewById(enrollment.getId());
     }
@@ -173,8 +183,12 @@ public class EnrollmentService {
         if (enrollment.getScore() != null) {
             throw new ApiException(409, "该课程已录入成绩，不能退选");
         }
-        // 名额由实时 COUNT 得出，删除记录即释放名额。
-        enrollmentMapper.deleteById(enrollmentId);
+        if (!"NORMAL".equals(enrollment.getStatus())) {
+            throw new ApiException(409, "该课程已经退选");
+        }
+        // 保留记录用于审计与重新选课；统计只计入 NORMAL 状态。
+        enrollment.setStatus("WITHDRAWN");
+        enrollmentMapper.updateById(enrollment);
     }
 
     /**
@@ -243,6 +257,9 @@ public class EnrollmentService {
         }
         BigDecimal total = BigDecimal.ZERO;
         for (Enrollment e : enrollments) {
+            if (!"NORMAL".equals(e.getStatus())) {
+                continue;
+            }
             Course c = courses.get(e.getCourseId());
             if (c != null && c.getCredits() != null) {
                 total = total.add(c.getCredits());

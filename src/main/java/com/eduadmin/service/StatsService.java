@@ -13,6 +13,7 @@ import com.eduadmin.mapper.EnrollmentMapper;
 import com.eduadmin.mapper.StudentMapper;
 import com.eduadmin.mapper.TeacherMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,11 +39,17 @@ public class StatsService {
     private final EnrollmentMapper enrollmentMapper;
     private final WarningService warningService;
 
+    @Value("${eduadmin.current-semester:2026-2027-1}")
+    private String currentSemester;
+
     @Transactional(readOnly = true)
     public OverviewStats overview() {
         List<Student> students = studentMapper.selectList(null);
         List<Course> courses = courseMapper.selectList(null);
-        List<Enrollment> enrollments = enrollmentMapper.selectList(null);
+        List<Enrollment> enrollments = enrollmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStatus, "NORMAL")
+                        .eq(Enrollment::getSemester, currentSemester));
 
         Map<Long, Course> courseById = new HashMap<>();
         for (Course course : courses) {
@@ -85,7 +92,10 @@ public class StatsService {
         // 顺序与前端 mock.js 的柱状图顺序一致：高分段 -> 低分段。
         String[] labels = {"90-100", "80-89", "70-79", "60-69", "不及格"};
         long[] counts = new long[labels.length];
-        for (Enrollment enrollment : enrollmentMapper.selectList(null)) {
+        for (Enrollment enrollment : enrollmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStatus, "NORMAL")
+                        .eq(Enrollment::getSemester, currentSemester))) {
             if (enrollment.getScore() == null) {
                 continue;
             }
@@ -108,7 +118,10 @@ public class StatsService {
         // B1 的 CourseMapper 不提供“选课热度 Top10”，B2 用双方都有的基础数据自行聚合：
         // 选课人数降序；人数相同按课程 id 升序，保证结果稳定。
         Map<Long, Long> countByCourse = new HashMap<>();
-        for (Enrollment enrollment : enrollmentMapper.selectList(null)) {
+        for (Enrollment enrollment : enrollmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<Enrollment>lambdaQuery()
+                        .eq(Enrollment::getStatus, "NORMAL")
+                        .eq(Enrollment::getSemester, currentSemester))) {
             countByCourse.merge(enrollment.getCourseId(), 1L, Long::sum);
         }
         List<Course> courses = new ArrayList<>(courseMapper.selectList(null));

@@ -5,12 +5,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.eduadmin.common.ApiException;
 import com.eduadmin.common.PageResult;
 import com.eduadmin.entity.Student;
+import com.eduadmin.entity.User;
 import com.eduadmin.mapper.ClassInfoMapper;
 import com.eduadmin.mapper.StudentMapper;
 import com.eduadmin.mapper.UserMapper;
 import com.eduadmin.service.StudentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +23,10 @@ public class StudentServiceImpl implements StudentService {
     private final StudentMapper studentMapper;
     private final ClassInfoMapper classInfoMapper;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${eduadmin.account.default-password:123456}")
+    private String defaultPassword;
 
     @Override
     public PageResult<Student> page(long page, long size, String keyword) {
@@ -27,6 +35,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
     public Student create(Student student) {
         normalize(student);
         student.setId(null);
@@ -35,6 +44,17 @@ public class StudentServiceImpl implements StudentService {
                 .eq(Student::getStudentNo, student.getStudentNo()))) {
             throw new ApiException(409, "学号已存在");
         }
+        if (userMapper.exists(new LambdaQueryWrapper<User>().eq(User::getUsername, student.getStudentNo()))) {
+            throw new ApiException(409, "该学号已存在登录账号，请先处理原账号");
+        }
+        User account = new User();
+        account.setUsername(student.getStudentNo());
+        account.setPasswordHash(passwordEncoder.encode(defaultPassword));
+        account.setRole("STUDENT");
+        account.setRealName(student.getName());
+        account.setStatus("ACTIVE");
+        userMapper.insert(account);
+        student.setUserId(account.getId());
         studentMapper.insert(student);
         return studentMapper.selectDetail(student.getId());
     }
@@ -59,6 +79,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         Student exist = studentMapper.selectById(id);
         if (exist == null) {

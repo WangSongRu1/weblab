@@ -43,8 +43,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public CurrentUser me(Long userId) {
         User user = userId == null ? null : userMapper.selectById(userId);
-        if (user == null) {
-            throw new ApiException(401, "未登录或登录已过期");
+        if (user == null || !"ACTIVE".equals(user.getStatus())) {
+            throw new ApiException(401, "账号已禁用或登录已过期");
         }
         return new CurrentUser(user.getId(), user.getUsername(), user.getRole(), user.getRealName(), resolveRefId(user));
     }

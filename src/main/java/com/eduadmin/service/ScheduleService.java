@@ -156,8 +156,25 @@ public class ScheduleService {
      */
     @Transactional
     public AutoScheduleResult auto(CurrentUser user) {
+        return auto(user, false);
+    }
+
+    @Transactional
+    public AutoScheduleResult auto(CurrentUser user, boolean clearCurrentSemester) {
         requireAdmin(user, "只有管理员可以执行自动排课");
         AutoScheduleResult result = new AutoScheduleResult();
+        if (clearCurrentSemester) {
+            // 演示模式：清空当前学期课表后重排，避免种子数据已排满导致结果为空。
+            List<Schedule> existing = scheduleMapper.selectList(null);
+            List<Long> currentCourseIds = courseMapper.selectList(null).stream()
+                    .filter(c -> "2026-2027-1".equals(c.getSemester()))
+                    .map(Course::getId).toList();
+            for (Schedule schedule : existing) {
+                if (currentCourseIds.contains(schedule.getCourseId())) {
+                    scheduleMapper.deleteById(schedule.getId());
+                }
+            }
+        }
 
         Map<Long, String> classNames = loadClassNames();
         Map<Long, Map<Long, String>> classCache = new HashMap<>();

@@ -2,6 +2,8 @@ package com.eduadmin.config;
 
 import com.eduadmin.common.JwtUtil;
 import com.eduadmin.common.Result;
+import com.eduadmin.entity.User;
+import com.eduadmin.mapper.UserMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +28,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final UserMapper userMapper;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -44,8 +47,14 @@ public class AuthInterceptor implements HandlerInterceptor {
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, Result.fail(401, "未登录或登录已过期"));
             return false;
         }
-        String role = claims.get("role", String.class);
-        request.setAttribute("userId", Long.valueOf(claims.getSubject()));
+        Long userId = Long.valueOf(claims.getSubject());
+        User account = userMapper.selectById(userId);
+        if (account == null || !"ACTIVE".equals(account.getStatus())) {
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, Result.fail(401, "账号已禁用或不存在，请重新登录"));
+            return false;
+        }
+        String role = account.getRole();
+        request.setAttribute("userId", userId);
         request.setAttribute("username", claims.get("username", String.class));
         request.setAttribute("role", role);
         Object refId = claims.get("refId");

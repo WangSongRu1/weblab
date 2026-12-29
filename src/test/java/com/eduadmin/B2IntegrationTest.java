@@ -219,13 +219,16 @@ class B2IntegrationTest {
         mockMvc.perform(get("/api/enrollments").param("studentId", "4")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(0));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].status").value("WITHDRAWN"));
         assertThat(findCourseInB1List(admin, 5L).path("enrolled").asLong()).isEqualTo(1L);
         mockMvc.perform(post("/api/enrollments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + student04)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"courseId\":5}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.id").value(enrollmentId))
+                .andExpect(jsonPath("$.data.status").value("NORMAL"));
     }
 
     @Test
@@ -424,6 +427,16 @@ class B2IntegrationTest {
                 .andExpect(jsonPath("$.data.assigned.length()").value(0))
                 .andExpect(jsonPath("$.data.failed.length()").value(0))
                 .andExpect(jsonPath("$.message").value("所有课程均已有课表"));
+
+        // 答辩演示入口：清空当前学期后排，应重新产生课表而不是空结果
+        mockMvc.perform(post("/api/schedule/auto").param("clear", "true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assigned.length()").value(org.hamcrest.Matchers.greaterThan(0)));
+        mockMvc.perform(get("/api/schedule").param("courseId", "1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThan(0)));
     }
 
     @Test

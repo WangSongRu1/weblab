@@ -5,11 +5,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.eduadmin.common.ApiException;
 import com.eduadmin.common.PageResult;
 import com.eduadmin.entity.Teacher;
+import com.eduadmin.entity.User;
 import com.eduadmin.mapper.TeacherMapper;
 import com.eduadmin.mapper.UserMapper;
 import com.eduadmin.service.TeacherService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -17,6 +21,10 @@ public class TeacherServiceImpl implements TeacherService {
 
     private final TeacherMapper teacherMapper;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${eduadmin.account.default-password:123456}")
+    private String defaultPassword;
 
     @Override
     public PageResult<Teacher> page(long page, long size, String keyword) {
@@ -34,6 +42,7 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional
     public Teacher create(Teacher teacher) {
         normalize(teacher);
         teacher.setId(null);
@@ -41,6 +50,17 @@ public class TeacherServiceImpl implements TeacherService {
                 .eq(Teacher::getTeacherNo, teacher.getTeacherNo()))) {
             throw new ApiException(409, "工号已存在");
         }
+        if (userMapper.exists(new LambdaQueryWrapper<User>().eq(User::getUsername, teacher.getTeacherNo()))) {
+            throw new ApiException(409, "该工号已存在登录账号，请先处理原账号");
+        }
+        User account = new User();
+        account.setUsername(teacher.getTeacherNo());
+        account.setPasswordHash(passwordEncoder.encode(defaultPassword));
+        account.setRole("TEACHER");
+        account.setRealName(teacher.getName());
+        account.setStatus("ACTIVE");
+        userMapper.insert(account);
+        teacher.setUserId(account.getId());
         teacherMapper.insert(teacher);
         return teacherMapper.selectById(teacher.getId());
     }
@@ -64,6 +84,7 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         Teacher exist = teacherMapper.selectById(id);
         if (exist == null) {

@@ -31,7 +31,9 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
             SELECT DISTINCT s.class_id
             FROM enrollment e
             JOIN student s ON s.id = e.student_id
-            WHERE e.course_id = #{courseId} AND s.class_id IS NOT NULL
+            WHERE e.course_id = #{courseId} AND e.status = 'NORMAL'
+              AND e.semester = (SELECT semester FROM course WHERE id = #{courseId})
+              AND s.class_id IS NOT NULL
             """)
     List<Long> selectClassIdsByCourseId(@Param("courseId") Long courseId);
 

@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -30,12 +33,16 @@ public class Course {
     private Long teacherId;
 
     @NotNull(message = "学分不能为空")
+    @DecimalMin(value = "0.5", message = "学分不能小于 0.5")
     private BigDecimal credits;
 
+    @Min(value = 0, message = "学时不能为负数")
     private Integer hours;
 
+    @Min(value = 1, message = "课程容量至少为 1")
     private Integer capacity;
 
+    @Pattern(regexp = "\\d{4}-\\d{4}-[12]", message = "学期格式应为 2026-2027-1 或 2026-2027-2")
     private String semester;
 
     /** OPEN 开设中 / CLOSED 已停开 */

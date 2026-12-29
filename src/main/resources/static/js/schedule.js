@@ -148,12 +148,12 @@
   }
 
   /* ---------------- 管理员：自动排课 ---------------- */
-  async function runAutoSchedule(container, refresh) {
+  async function runAutoSchedule(container, refresh, clear) {
     const btn = container.querySelector('#autoBtn');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> 排课中…';
     try {
-      const result = await API.post('/schedule/auto', {});
+      const result = await API.post('/schedule/auto', {}, { params: { clear } });
       const panel = container.querySelector('#autoResult');
       panel.style.display = 'block';
       panel.innerHTML = `
@@ -188,6 +188,7 @@
         <div><h2>课表与排课</h2><div class="desc">${viewTitle} · 2026-2027 第一学期（1-16 周）</div></div>
         ${isAdmin ? `<div class="page-actions">
           <button class="btn btn-ghost" id="autoBtn"></button>
+          <button class="btn btn-ghost" id="autoClearBtn">清空并重排</button>
           <button class="btn btn-primary" id="addSchBtn">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
             手动排课
@@ -213,7 +214,12 @@
 
     if (isAdmin) {
       const autoBtn = container.querySelector('#autoBtn');
-      autoBtn.addEventListener('click', () => runAutoSchedule(container, refresh));
+      autoBtn.addEventListener('click', () => runAutoSchedule(container, refresh, false));
+      container.querySelector('#autoClearBtn').addEventListener('click', () => {
+        if (confirm('将清空 2026-2027 第一学期全部课表并重新排课，是否继续？')) {
+          runAutoSchedule(container, refresh, true);
+        }
+      });
       container.querySelector('#addSchBtn').addEventListener('click', () => openAddSchedule(refresh));
       container.querySelector('#schGrid').addEventListener('click', async e => {
         const blk = e.target.closest('.course-block');

@@ -21,7 +21,7 @@
 
   const config = {
     BASE_URL: '',        // 同源部署时为空；联调后端分离部署时填 'http://localhost:8080'
-    USE_MOCK: true,      // 后端接口就绪后改为 false
+    USE_MOCK: false,     // 真实 B/S 模式；纯静态演示时可临时改为 true
   };
 
   /* ---------------- Token 存取 ---------------- */
@@ -89,7 +89,8 @@
 
     let res;
     try {
-      res = await fetch(config.BASE_URL + path + buildQuery(params), {
+      const apiPath = path.startsWith('/api/') ? path : '/api' + path;
+      res = await fetch(config.BASE_URL + apiPath + buildQuery(params), {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,

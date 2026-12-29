@@ -22,7 +22,8 @@ public final class GradeCalculator {
     }
 
     public static boolean isScored(Enrollment enrollment) {
-        return enrollment != null && enrollment.getScore() != null;
+        return enrollment != null && enrollment.getScore() != null
+                && !"WITHDRAWN".equals(enrollment.getStatus());
     }
 
     public static boolean isPassed(Enrollment enrollment) {

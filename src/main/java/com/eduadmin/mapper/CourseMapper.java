@@ -17,7 +17,7 @@ public interface CourseMapper extends BaseMapper<Course> {
                    GREATEST(c.capacity - COALESCE(e.cnt, 0), 0) AS remaining
             FROM course c
             LEFT JOIN teacher t ON c.teacher_id = t.id
-            LEFT JOIN (SELECT course_id, COUNT(*) AS cnt FROM enrollment GROUP BY course_id) e ON e.course_id = c.id
+            LEFT JOIN (SELECT course_id, semester, COUNT(*) AS cnt FROM enrollment WHERE status = 'NORMAL' GROUP BY course_id, semester) e ON e.course_id = c.id AND e.semester = c.semester
             <where>
               <if test="keyword != null and keyword != ''">
                 (c.course_code LIKE CONCAT('%', #{keyword}, '%')
@@ -38,7 +38,7 @@ public interface CourseMapper extends BaseMapper<Course> {
                    GREATEST(c.capacity - COALESCE(e.cnt, 0), 0) AS remaining
             FROM course c
             LEFT JOIN teacher t ON c.teacher_id = t.id
-            LEFT JOIN (SELECT course_id, COUNT(*) AS cnt FROM enrollment GROUP BY course_id) e ON e.course_id = c.id
+            LEFT JOIN (SELECT course_id, semester, COUNT(*) AS cnt FROM enrollment WHERE status = 'NORMAL' GROUP BY course_id, semester) e ON e.course_id = c.id AND e.semester = c.semester
             WHERE c.id = #{id}
             """)
     Course selectDetail(@Param("id") Long id);
